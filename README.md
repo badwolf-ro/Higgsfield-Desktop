@@ -140,7 +140,7 @@ An add-on for Claude Code's Higgsfield MCP: when Claude wants to generate, you c
 - **Both ways:** Claude Code's own question stays open in the terminal while the app waits. Answer either one: an answer in the app closes the terminal's question, and an answer in the terminal shows in the app as **Allowed in terminal** or **Denied in terminal**.
 - **Safe by default:** with **Approve here** off, the app closed, or no answer within 15 minutes, Claude Code asks in the terminal as before. The app never answers on its own.
 
-**Setup:** the panel is fed by a Claude Code hook, `~/.claude/hooks/higgsfield-desk.py`, registered in `~/.claude/settings.json`:
+**Setup:** the panel is fed by a Claude Code hook, [`claude-code/higgsfield-desk.py`](claude-code/higgsfield-desk.py) (Python 3, nothing to install). Copy it to `~/.claude/hooks/`, make it executable (`chmod +x`), and register it in `~/.claude/settings.json`:
 
 ```json
 "hooks": {
@@ -153,9 +153,9 @@ An add-on for Claude Code's Higgsfield MCP: when Claude wants to generate, you c
 }
 ```
 
-Claude Code asks only for the tools in your `permissions.ask` list (for example `generate_image`, `generate_video`), so those are the ones that come to the app. It works from Windows, WSL and macOS terminals: the hook and the app talk through the folder `.higgsfield-mcp` in your home folder (on WSL, your Windows home), with no network port.
+Claude Code asks only for the tools in your `permissions.ask` list (for example `generate_image`, `generate_video`), so those are the ones that come to the app. The hook and the app talk through the folder `.higgsfield-mcp` in your home folder (on WSL, your Windows home), with no network port, so a Claude Code in WSL or on macOS works with the app. On native Windows, run the hook with Python (`python` in front of its path). There a **No** given in the terminal does not show in the app; its card goes about 20 seconds later.
 
-**Logs:** `logs/hook.log` (what each hook saw and did) and `logs/app.log` (cards shown and why they went, clicks, errors) in the same `.higgsfield-mcp` folder; click the line under the panel's title to open it.
+**Debug logs:** with **Settings → General → Debug logs** on, `logs/hook.log` (what each hook saw and did) and `logs/app.log` (cards shown and why they went, clicks, errors) are written in the same `.higgsfield-mcp` folder; click the line under the panel's title to open it. With it off (the default), neither is written.
 
 ### 📌 Tray
 
@@ -179,6 +179,7 @@ Claude Code asks only for the tools in your `permissions.ask` list (for example 
 | Full screen | `F11` |
 | Developer tools for this tab | `Ctrl+Shift+I` |
 | Open downloads folder | `Ctrl+J` |
+| Claude MCP panel | `Ctrl+Shift+M` |
 | Settings | `Ctrl+,` |
 | Clear cache | `Ctrl+Shift+Delete` |
 | **Show / hide Higgsfield (from any app)** | **`Ctrl+Alt+H`** |
@@ -221,7 +222,7 @@ Everything sits in `%APPDATA%\Higgsfield` (on a Mac, `~/Library/Application Supp
 | `Partitions\higgsfield\` | The site's cookies, login and cache |
 | `claude-mcp\` | The Claude MCP panel's activity history and window position |
 
-The Claude MCP panel and Claude Code's hook share `%USERPROFILE%\.higgsfield-mcp` (`~/.higgsfield-mcp` on a Mac): the app's heartbeat, the hook's events, and each request and answer while one is waiting.
+The Claude MCP panel and Claude Code's hook share `%USERPROFILE%\.higgsfield-mcp` (`~/.higgsfield-mcp` on a Mac): the app's heartbeat, the hook's events, each request and answer while one is waiting, and the debug logs while they are on.
 
 Deleting the folder resets the app completely.
 
@@ -233,8 +234,11 @@ Requires **Node.js 20+** on Windows or macOS.
 npm install
 npx install-electron   :: Electron 44 downloads its binary on first use; this fetches it now
 npm start              :: run from source
+npm run check          :: static checks; they read the source and start nothing
 npm run dist           :: build the installer and portable exe into dist\
 ```
+
+`npm run check` runs ESLint and checks that every file the code loads exists, that every IPC channel has both ends, that every element id a page script looks up exists, and that the hook parses. GitHub Actions runs it on every push and pull request. Pushing a tag `vX.Y.Z` that matches `package.json` builds the Windows installer and portable exe and the Mac `.dmg` and `.zip` on GitHub's machines, then publishes them as release X.Y.Z with that version's section of [CHANGELOG.md](CHANGELOG.md) as its notes.
 
 On a Mac the same `npm install` and `npm start` work; `npm run dist:mac` builds an ad-hoc signed `.dmg` and `.zip` for Apple Silicon and Intel into `dist/`. A Windows build has to be made on Windows, and a Mac build on a Mac.
 
@@ -248,7 +252,8 @@ npm start
 ### How it is put together
 
 ```
-main.js                     Entry point: windows, IPC, link rules, context menu, wiring
+main.js                     Entry point: windows, IPC, wiring
+src/main/pages.js           Rules for the pages the app shows: links in the app or the browser, sign-in and payment pop-ups, Google sign-in, the context menu, permissions
 src/main/settings.js        Settings store (settings.json)
 src/main/store.js           Reading and writing the JSON files in the profile folder
 src/main/hotkeys.js         App shortcuts (before-input-event on every tab) and the global shortcut
@@ -259,19 +264,22 @@ src/main/previewlabel.js    Restyles the site's "Preview · 480p" label in brigh
 src/main/workspaces.js      Saved workspaces
 src/main/viewport.js        Per-tab desktop-width layout and zoom (CDP device-metrics emulation)
 src/main/notify.js          Generation-finished detection, Windows notifications, finished files for auto-download
-src/main/cdp.js             One DevTools Protocol session per tab, shared by the two above
+src/main/cdp.js             One DevTools Protocol session per tab, shared by notify.js, folders.js and viewport.js
 src/main/tray.js            Tray icon and close-to-tray
 src/main/claude.js          Claude MCP panel: the folder shared with Claude Code's hook, approvals, activity, its window
 src/main/menu.js            Menu bar
 src/shared/actions.js       Which addresses are Higgsfield, its sections, every action and its default shortcut
 src/shared/keys.js          Shortcut parsing, display and validation (main + pages)
-src/shared/badge.js         A project's lettered badge: initials and colour (toolbar and Settings)
-src/renderer/shell/         Toolbar (section buttons, Projects menu, pinned projects, workspaces), tabs and docking (dockview-core, one <webview> per tab)
-src/renderer/settings/      Settings window
+src/shared/badge.js         A project's lettered badge: initials and colour (toolbar, Settings, Claude MCP panel)
+src/renderer/shell/         Toolbar (section buttons, Projects menu, pinned projects, workspaces), tabs and docking (dockview-core, one <webview> per tab); menu.js the popup menus, dom.js element and icon helpers
+src/renderer/settings/      Settings window: settings.js (General, Downloads, the page), lists.js (Projects, Workspaces), hotkeys.js, common.js
 src/renderer/claude/        Claude MCP view (ui.js), mounted as a docked panel or in its own window
 src/preload/                Bridges between those pages and the main process
 build/icon.png              App icon
 build/icon-mac.png          App icon on the macOS grid (1024 px, padded, with its shadow)
+claude-code/                The Claude Code hook that feeds the Claude MCP panel
+scripts/check.js            Static checks (npm run check); scripts/release-notes.js builds a release's notes
+.github/workflows/          CI (checks) and Release (builds and publishes on a version tag)
 ```
 
 - **Tabs.** Each tab is a `<webview>`; all share the `persist:higgsfield` session, so they share one login.

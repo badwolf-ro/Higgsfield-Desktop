@@ -11,7 +11,15 @@
   - Works both ways: the terminal's question stays open while the app waits, and an answer given there shows in the app as **Allowed in terminal** or **Denied in terminal**.
   - **Approve here** off, the app closed, or no answer in 15 minutes: Claude Code asks in the terminal as before. The app never answers on its own.
   - Opened from the toolbar, **File → Claude MCP Activity**, the tray menu or **Ctrl+Shift+M**.
-  - Needs the Claude Code hook `~/.claude/hooks/higgsfield-desk.py` (see the README).
+  - Needs the Claude Code hook in [`claude-code/`](claude-code/higgsfield-desk.py) (see the README).
+- **Debug logs** in Settings → General → Troubleshooting, off by default. Only while it is on do the app and the hook write `logs/app.log` and `logs/hook.log` in the `.higgsfield-mcp` folder.
+- **Mac builds** with every release, for Apple Silicon and Intel, built and published by GitHub Actions together with the Windows ones.
+
+### Fixed
+
+- On macOS, **Reset all** in Hotkeys left the reopen-closed-tab and Claude panel shortcuts dead until the app restarted.
+- A project with no Higgsfield colour had a different badge colour in the toolbar than in Settings.
+- Forgetting the last project in Settings no longer drops keyboard focus.
 
 ## 2.5.0
 
