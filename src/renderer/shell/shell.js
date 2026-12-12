@@ -5,6 +5,8 @@
   'use strict';
 
   const { createDockview } = window['dockview-core'];
+  const { el, icon } = window.HFDom;
+  const { toggleMenu, openMenu, closeMenu, refreshMenu } = window.HFMenu;
   const hf = window.hf;
 
   const CLOSED_MAX = 20;
@@ -16,7 +18,7 @@
   // Ctrl+click is a right-click on macOS, so ⌘-click opens a new tab there.
   const NEW_TAB_CLICK = IS_MAC ? '⌘-click' : 'Ctrl+click';
   const wantsNewTab = e => (IS_MAC ? e.metaKey : e.ctrlKey);
-  const SHOW_IN_FOLDER = IS_MAC ? 'Show in Finder' : 'Show in folder';
+  const FOLDER = IS_MAC ? 'Finder' : 'folder';
 
   let api = null;
   let restoring = false; // panels disposed while rebuilding are not user closes
@@ -74,71 +76,23 @@
     return schedule;
   }
 
-  function el(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text != null) node.textContent = text;
-    return node;
-  }
-
   function baseName(filePath) {
     return filePath.split(/[\\/]/).pop();
   }
 
-  const ICONS = {
-    back: ['M19 12H5', 'M11 18l-6-6 6-6'],
-    forward: ['M5 12h14', 'M13 6l6 6-6 6'],
-    reload: ['M20 11a8 8 0 1 0-2.34 5.66', 'M20 4v7h-7'],
-    plus: ['M12 5v14', 'M5 12h14'],
-    close: ['M7 7l10 10', 'M17 7L7 17'],
-    chevron: ['M7 10l5 5 5-5'],
-    layout: ['M4 5h16v14H4z', 'M10 5v14', 'M10 12h10'],
-    lock: ['M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3'],
-    unlock: ['M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 0 1 6.8-1.2'],
-    download: ['M12 4v11', 'M7 11l5 5 5-5', 'M5 20h14'],
-    explore: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18', 'M15.5 8.5l-2 5-5 2 2-5z'],
-    image: ['M4 5h16v14H4z', 'M4 16l5-5 4 4 3-3 4 4', 'M15.5 9h.01'],
-    video: ['M3 6h12v12H3z', 'M15 10l6-3.5v11L15 14'],
-    audio: ['M4 10v4', 'M8 7v10', 'M12 4v16', 'M16 8v8', 'M20 11v2'],
-    cinema: ['M4 9h16v11H4z', 'M4 9l2.5-4.5h14L18 9', 'M10 9l2.5-4.5', 'M15.5 9L18 4.5'],
-    canvas: ['M4 4h7v7H4z', 'M13 4h7v4h-7z', 'M13 10h7v10h-7z', 'M4 13h7v7H4z'],
-    supercomputer: ['M7 7h10v10H7z', 'M10 3v4', 'M14 3v4', 'M10 17v4', 'M14 17v4', 'M3 10h4', 'M3 14h4', 'M17 10h4', 'M17 14h4'],
-    effects: ['M11 3l1.8 4.7 4.7 1.8-4.7 1.8L11 16l-1.8-4.7-4.7-1.8 4.7-1.8z', 'M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z'],
-    marketing: ['M4 10v4h3l8 4.5v-13L7 10z', 'M18.5 9a4 4 0 0 1 0 6'],
-    community: ['M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M2.5 20a6.5 6.5 0 0 1 13 0', 'M16 4.5a3.5 3.5 0 0 1 0 6.5', 'M18 14.2a6.5 6.5 0 0 1 3.5 5.8'],
-    dot: ['M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6'],
-    check: ['M5 12.5l4.5 4.5L19 7.5'],
-    pin: ['M9 4h6', 'M10 4v5l-3 4h10l-3-4V4', 'M12 13v7'],
-    search: ['M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14', 'M16 16l4 4'],
-    folder: ['M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'],
-    rename: ['M5 19h3.5L18.2 9.3a2.1 2.1 0 0 0-3-3L5.5 16v3z', 'M13.5 8l3 3'],
-    claude: ['M12 3v18', 'M3 12h18', 'M5.6 5.6l12.8 12.8', 'M18.4 5.6L5.6 18.4'],
-    sliders: ['M4 7h10', 'M18 7h2', 'M4 17h4', 'M12 17h8', 'M16 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4', 'M10 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4'],
-  };
-
-  function icon(name) {
-    const NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('class', 'hf-icon');
-    for (const d of ICONS[name] || ICONS.dot) {
-      const path = document.createElementNS(NS, 'path');
-      path.setAttribute('d', d);
-      svg.appendChild(path);
-    }
-    return svg;
+  // A group header button: its clicks neither start a group drag nor take focus from the page.
+  function headerButton(className, onClick) {
+    const button = el('button', className);
+    button.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); });
+    button.addEventListener('click', e => { e.stopPropagation(); onClick(e); });
+    return button;
   }
 
   function iconButton(name, label, onClick, className) {
-    const button = el('button', 'hf-icon-button' + (className ? ' ' + className : ''));
-    button.type = 'button';
+    const button = headerButton('hf-icon-button' + (className ? ' ' + className : ''), onClick);
     button.title = label;
     button.setAttribute('aria-label', label);
     button.appendChild(icon(name));
-    // Keep header clicks from starting a group drag or stealing focus from the page.
-    button.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); });
-    button.addEventListener('click', e => { e.stopPropagation(); onClick(e); });
     return button;
   }
 
@@ -160,7 +114,7 @@
       this.effectiveZoom = null; // what main applied (own zoom x fit-to-width), from viewportInfo
       this.fitted = false;
       this.lastViewport = '';
-      this.viewportTimer = null;
+      this.reportSoon = debounce(() => this.reportViewport(false), 50);
       this.watchers = new Set();
       this.disposers = [];
     }
@@ -174,10 +128,7 @@
       pages.set(this.id, this);
       this.mount();
       this.syncTitle();
-      const resize = new ResizeObserver(() => {
-        clearTimeout(this.viewportTimer);
-        this.viewportTimer = setTimeout(() => this.reportViewport(false), 50);
-      });
+      const resize = new ResizeObserver(this.reportSoon);
       resize.observe(this.webview);
       this.disposers.push(
         { dispose: () => resize.disconnect() },
@@ -288,7 +239,7 @@
         closedUrls.push(this.url);
         if (closedUrls.length > CLOSED_MAX) closedUrls.shift();
       }
-      clearTimeout(this.viewportTimer);
+      this.reportSoon.cancel();
       for (const d of this.disposers) d.dispose();
       this.watchers.clear();
       this.webview.remove();
@@ -445,11 +396,7 @@
       super(group);
       this.element = el('div', 'hf-zoom');
       headerGroups.set(this.element, group);
-      this.chip = el('button', 'hf-zoom-chip');
-      this.chip.type = 'button';
-      this.chip.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); });
-      this.chip.addEventListener('click', e => {
-        e.stopPropagation();
+      this.chip = headerButton('hf-zoom-chip', () => {
         const page = this.page();
         if (page) page.setZoom(1);
       });
@@ -493,13 +440,11 @@
       this.element = el('div', 'hf-empty');
       const box = el('div', 'hf-empty-box');
       const newTab = el('button', 'hf-empty-new');
-      newTab.type = 'button';
       newTab.append(icon('plus'), el('span', null, 'New tab'));
       newTab.addEventListener('click', () => openTab());
       const grid = el('div', 'hf-empty-grid');
       for (const section of SECTIONS) {
         const button = el('button', 'hf-empty-section');
-        button.type = 'button';
         button.append(icon(section.id), el('span', null, section.label));
         button.addEventListener('click', () => openTab({ url: section.url }));
         grid.appendChild(button);
@@ -679,90 +624,85 @@
     refreshUi();
   }
 
-  const chrome = { quick: [], workspaces: [], csProject: null, csProjects: [], menu: null, menuQuery: '' };
   const SEARCH_FROM = 7; // the Projects menu gets a search box from this many projects
+  let quickIds = []; // the sections shown as toolbar buttons
+  let workspaces = [];
+  let csProject = null; // the Cinema Studio project of the active tab
+  let csProjects = [];
+  let lastFilePath = null;
+  let menuGroups = null; // the Projects menu's group of each project, from when it opened
 
   function toolButton(className, children, label) {
     const button = el('button', 'hf-tool-button ' + className);
-    button.type = 'button';
     if (label) button.setAttribute('aria-label', label);
     button.append(...children);
     return button;
   }
 
+  function menuButton(button, build, align) {
+    button.setAttribute('aria-haspopup', 'menu');
+    button.setAttribute('aria-expanded', 'false');
+    button.addEventListener('click', () => toggleMenu(button, build, align));
+    return button;
+  }
+
+  function toolbarGroup(className, label) {
+    const group = el('div', className);
+    group.setAttribute('role', 'toolbar');
+    group.setAttribute('aria-label', label);
+    return group;
+  }
+
+  const toolbar = document.getElementById('toolbar');
+  const quickBox = toolbarGroup('hf-quick', 'Sections');
+  const quickMore = menuButton(toolButton('hf-quick-more', [icon('chevron')], 'Choose toolbar buttons'), quickMenu, 'left');
+  quickMore.title = 'Choose toolbar buttons';
+  const projectName = el('span', 'hf-project-name', 'Projects');
+  const projectButton = menuButton(toolButton('hf-project-chip', [icon('cinema'), projectName, icon('chevron')]), projectMenu, 'left');
+  const pinnedBox = toolbarGroup('hf-quick hf-pinned', 'Pinned projects');
+  const activity = el('span', 'hf-activity');
+  const lastFile = el('button', 'hf-last-file');
+  lastFile.hidden = true;
+  lastFile.addEventListener('click', () => hf.showInFolder(lastFilePath));
+  // Claude Code's Higgsfield MCP calls; lights up while Claude waits for an OK.
+  const claudeCount = el('span', 'hf-claude-count');
+  const claudeButton = toolButton('hf-claude-button', [icon('claude'), el('span', 'hf-claude-label', 'Claude'), claudeCount],
+    'Claude MCP activity and approvals');
+  claudeButton.addEventListener('click', () => hf.openClaude());
+  const lockButton = toolButton('hf-lock-button', [], 'Lock layout');
+  lockButton.addEventListener('click', () => {
+    setLocked(!locked);
+    hf.setLocked(locked);
+  });
+
   function buildToolbar() {
-    const bar = document.getElementById('toolbar');
-
-    const quick = el('div', 'hf-quick');
-    quick.setAttribute('role', 'toolbar');
-    quick.setAttribute('aria-label', 'Sections');
-    const quickMore = toolButton('hf-quick-more', [icon('chevron')], 'Choose toolbar buttons');
-    quickMore.title = 'Choose toolbar buttons';
-    quickMore.setAttribute('aria-haspopup', 'menu');
-    quickMore.setAttribute('aria-expanded', 'false');
-    quickMore.addEventListener('click', () => toggleMenu(quickMore, quickMenu, 'left'));
-
-    const projectName = el('span', 'hf-project-name', 'Projects');
-    const projectButton = toolButton('hf-project-chip', [icon('cinema'), projectName, icon('chevron')]);
-    projectButton.title = 'Cinema Studio projects';
-    projectButton.setAttribute('aria-haspopup', 'menu');
-    projectButton.setAttribute('aria-expanded', 'false');
-    projectButton.addEventListener('click', () => toggleMenu(projectButton, projectMenu, 'left'));
-
-    const activity = el('span', 'hf-activity');
-    const lastFile = el('button', 'hf-last-file');
-    lastFile.type = 'button';
-    lastFile.hidden = true;
-    lastFile.addEventListener('click', () => hf.showInFolder(chrome.lastFilePath));
     const status = el('div', 'hf-status');
     status.append(activity, lastFile);
-
-    // Claude Code's Higgsfield MCP calls; lights up while Claude waits for an OK.
-    const claudeCount = el('span', 'hf-claude-count');
-    const claudeButton = toolButton('hf-claude-button', [icon('claude'), el('span', 'hf-claude-label', 'Claude'), claudeCount],
-      'Claude MCP activity and approvals');
-    claudeButton.addEventListener('click', () => hf.openClaude());
-
     const wsButton = toolButton('hf-workspace-button', [icon('layout'), el('span', null, 'Workspace'), icon('chevron')]);
-    wsButton.setAttribute('aria-haspopup', 'menu');
-    wsButton.setAttribute('aria-expanded', 'false');
-    wsButton.addEventListener('click', () => toggleMenu(wsButton, workspaceMenu, 'right'));
-
-    const lockButton = toolButton('hf-lock-button', [], 'Lock layout');
-    lockButton.addEventListener('click', () => {
-      setLocked(!locked);
-      hf.setLocked(locked);
-    });
-
-    const pinned = el('div', 'hf-quick hf-pinned');
-    pinned.setAttribute('role', 'toolbar');
-    pinned.setAttribute('aria-label', 'Pinned projects');
-
-    bar.append(quick, quickMore, projectButton, pinned, el('div', 'hf-toolbar-spacer'), status, claudeButton, wsButton, lockButton);
-    Object.assign(chrome, { bar, quickBox: quick, pinnedBox: pinned, projectButton, projectName, activity, lastFile, claudeButton, claudeCount, lockButton });
-    new ResizeObserver(fitToolbar).observe(bar);
+    toolbar.append(quickBox, quickMore, projectButton, pinnedBox, el('div', 'hf-toolbar-spacer'), status, claudeButton,
+      menuButton(wsButton, workspaceMenu, 'right'), lockButton);
+    new ResizeObserver(fitToolbar).observe(toolbar);
   }
 
   // Section and pinned project buttons drop their labels when the row runs out of room;
   // pinned projects that still do not fit are left to the Projects menu, which lists them first.
   function fitToolbar() {
-    const bar = chrome.bar;
     // Measured with nothing shrunk, since the project button and the status would shrink first.
     const over = () => {
-      bar.classList.add('hf-measure');
-      const result = bar.scrollWidth > bar.clientWidth;
-      bar.classList.remove('hf-measure');
+      toolbar.classList.add('hf-measure');
+      const result = toolbar.scrollWidth > toolbar.clientWidth;
+      toolbar.classList.remove('hf-measure');
       return result;
     };
-    const pins = [...chrome.pinnedBox.children];
+    const pins = [...pinnedBox.children];
     let hidden = 0;
     for (const pin of pins) pin.hidden = false;
-    chrome.projectButton.dataset.more = '';
-    bar.classList.remove('hf-compact');
-    if (over()) bar.classList.add('hf-compact');
+    projectButton.dataset.more = '';
+    toolbar.classList.remove('hf-compact');
+    if (over()) toolbar.classList.add('hf-compact');
     while (hidden < pins.length && over()) {
       pins[pins.length - ++hidden].hidden = true;
-      chrome.projectButton.dataset.more = '+' + hidden;
+      projectButton.dataset.more = '+' + hidden;
     }
   }
 
@@ -771,8 +711,8 @@
   }
 
   function setQuickSections(ids) {
-    chrome.quick = Array.isArray(ids) ? ids : [];
-    const buttons = SECTIONS.filter(s => chrome.quick.includes(s.id)).map(section => {
+    quickIds = Array.isArray(ids) ? ids : [];
+    const buttons = SECTIONS.filter(s => quickIds.includes(s.id)).map(section => {
       const button = toolButton('hf-quick-button', [icon(section.id), el('span', null, section.label)], section.label);
       button.title = section.label + ' (' + NEW_TAB_CLICK + ': new tab)';
       button.dataset.section = section.id;
@@ -780,7 +720,7 @@
       button.addEventListener('auxclick', e => { if (e.button === 1) openSection(section, true); });
       return button;
     });
-    chrome.quickBox.replaceChildren(...buttons);
+    quickBox.replaceChildren(...buttons);
     syncQuickSections();
     fitToolbar();
     refreshMenu(quickMenu);
@@ -788,27 +728,27 @@
 
   // Marks the button of the section, or the pinned project, the active tab is showing.
   function syncQuickSections() {
-    const page = api && activePage();
+    const page = activePage();
     const current = page && sectionFor(page.url);
-    for (const button of chrome.quickBox.children) {
+    for (const button of quickBox.children) {
       button.classList.toggle('hf-current', !!current && current.id === button.dataset.section);
     }
-    const project = chrome.csProject && chrome.csProject.key;
-    for (const button of chrome.pinnedBox.children) {
+    const project = csProject && csProject.key;
+    for (const button of pinnedBox.children) {
       button.classList.toggle('hf-current', !!project && project === button.dataset.key);
     }
   }
 
   // The Cinema Studio project of the active tab (main detects it), or null.
   function setCsProject(project) {
-    chrome.csProject = project.name ? project : null;
+    csProject = project.name ? project : null;
     projectsChanged();
   }
 
   function setCsProjects(items) {
-    chrome.csProjects = Array.isArray(items) ? items.filter(p => p && p.key && p.name && isSite(p.url)) : [];
-    const pinned = chrome.csProjects.filter(p => p.pinned).sort((a, b) => a.pinned - b.pinned);
-    chrome.pinnedBox.replaceChildren(...pinned.map((p, i) => pinnedButton(p, i, pinned.length)));
+    csProjects = Array.isArray(items) ? items.filter(p => p && p.key && p.name && isSite(p.url)) : [];
+    const pinned = csProjects.filter(p => p.pinned).sort((a, b) => a.pinned - b.pinned);
+    pinnedBox.replaceChildren(...pinned.map((p, i) => pinnedButton(p, i, pinned.length)));
     projectsChanged();
   }
 
@@ -820,23 +760,20 @@
   }
 
   function knownProject(key) {
-    return chrome.csProjects.find(p => p.key === key) || null;
+    return csProjects.find(p => p.key === key) || null;
   }
 
   // Named after the active tab's project, unless that project has its own (lit) button already.
   function syncProjectButton() {
-    const project = chrome.csProject;
-    const button = chrome.projectButton;
-    const pinned = !!project && !!(knownProject(project.key) || {}).pinned;
-    const named = !!project && !pinned;
-    button.classList.toggle('hf-in-project', named);
-    chrome.projectName.textContent = named ? project.name : 'Projects';
+    const named = !!csProject && !(knownProject(csProject.key) || {}).pinned;
+    projectButton.classList.toggle('hf-in-project', named);
+    projectName.textContent = named ? csProject.name : 'Projects';
     if (named) {
-      button.title = project.folder ? project.name + '\n' + project.folder : project.name;
-      button.setAttribute('aria-label', 'Cinema Studio project: ' + project.name);
+      projectButton.title = csProject.folder ? csProject.name + '\n' + csProject.folder : csProject.name;
+      projectButton.setAttribute('aria-label', 'Cinema Studio project: ' + csProject.name);
     } else {
-      button.title = 'Cinema Studio projects';
-      button.setAttribute('aria-label', 'Cinema Studio projects');
+      projectButton.title = 'Cinema Studio projects';
+      projectButton.setAttribute('aria-label', 'Cinema Studio projects');
     }
   }
 
@@ -887,23 +824,21 @@
   }
 
   function setWorkspaces(items) {
-    chrome.workspaces = Array.isArray(items) ? items : [];
+    workspaces = Array.isArray(items) ? items : [];
     refreshMenu(workspaceMenu);
   }
 
   function setLocked(value) {
     locked = !!value;
     api.updateOptions({ disableDnd: locked });
-    const button = chrome.lockButton;
-    button.replaceChildren(icon(locked ? 'lock' : 'unlock'));
-    button.setAttribute('aria-pressed', String(locked));
-    button.title = locked ? 'Layout locked (click to unlock)' : 'Lock layout';
+    lockButton.replaceChildren(icon(locked ? 'lock' : 'unlock'));
+    lockButton.setAttribute('aria-pressed', String(locked));
+    lockButton.title = locked ? 'Layout locked (click to unlock)' : 'Lock layout';
     document.body.classList.toggle('hf-locked', locked);
   }
 
   function setGenerating(count) {
     const n = count || 0;
-    const activity = chrome.activity;
     activity.replaceChildren();
     activity.classList.toggle('hf-busy', n > 0);
     if (n > 0) activity.append(el('span', 'hf-pulse'), el('span', null, n + ' generating'));
@@ -912,38 +847,35 @@
 
   function setClaudeWaiting(count) {
     const n = count || 0;
-    chrome.claudeButton.classList.toggle('hf-waiting', n > 0);
-    chrome.claudeCount.textContent = n > 0 ? String(n) : '';
-    chrome.claudeButton.title = n > 0
+    claudeButton.classList.toggle('hf-waiting', n > 0);
+    claudeCount.textContent = n > 0 ? String(n) : '';
+    claudeButton.title = n > 0
       ? `Claude is waiting for your OK on ${n === 1 ? 'a Higgsfield call' : n + ' Higgsfield calls'}`
       : 'Claude MCP activity and approvals';
   }
 
   function setLastFile(filePath) {
-    chrome.lastFilePath = filePath;
-    const button = chrome.lastFile;
-    button.hidden = false;
-    button.replaceChildren(icon('download'), el('span', null, baseName(filePath)));
-    button.title = 'Show ' + baseName(filePath) + (IS_MAC ? ' in Finder' : ' in folder');
+    lastFilePath = filePath;
+    lastFile.hidden = false;
+    lastFile.replaceChildren(icon('download'), el('span', null, baseName(filePath)));
+    lastFile.title = 'Show ' + baseName(filePath) + ' in ' + FOLDER;
     fitToolbar();
   }
 
-  // Menu builders get add(text, onClick, { disabled, icon, checked }), label(text), separator().
-  // A checkable item leaves the menu open, so several can be toggled in a row.
   function quickMenu({ add, label }) {
     label('Show in toolbar');
     for (const section of SECTIONS) {
-      const shown = chrome.quick.includes(section.id);
+      const shown = quickIds.includes(section.id);
       add(section.label, () => hf.setQuickSections(shown
-        ? chrome.quick.filter(id => id !== section.id)
-        : [...chrome.quick, section.id]), { icon: section.id, checked: shown });
+        ? quickIds.filter(id => id !== section.id)
+        : [...quickIds, section.id]), { icon: section.id, checked: shown });
     }
   }
 
   function workspaceMenu({ add, label, separator }) {
-    if (chrome.workspaces.length) {
+    if (workspaces.length) {
       label('Workspaces');
-      for (const ws of chrome.workspaces) add(ws.name, () => hf.workspace('load', { id: ws.id }));
+      for (const ws of workspaces) add(ws.name, () => hf.workspace('load', { id: ws.id }));
     } else {
       add('No saved workspaces', null, { disabled: true });
     }
@@ -957,10 +889,10 @@
   // Pinned first (in toolbar order), then yours and shared ones, most recently used first.
   // While the menu stays open, pinning or unpinning leaves every row where it is; the
   // groups are sorted again the next time it opens.
-  function projectMenu({ add, label, separator, search }) {
-    const current = chrome.csProject && knownProject(chrome.csProject.key);
-    if (chrome.csProject) {
-      add('Open project folder', () => hf.projectAction('openFolder'), { icon: 'folder', disabled: !chrome.csProject.folder });
+  function projectMenu({ add, label, separator, search, refreshing }) {
+    const current = csProject && knownProject(csProject.key);
+    if (csProject) {
+      add('Open project folder', () => hf.projectAction('openFolder'), { icon: 'folder', disabled: !csProject.folder });
       add('Rename folder…', () => hf.projectAction('rename'), { icon: 'rename' });
       if (current) {
         add(current.pinned ? 'Unpin from toolbar' : 'Pin to toolbar',
@@ -968,14 +900,14 @@
       }
       separator();
     }
-    const all = chrome.csProjects;
+    const all = csProjects;
     if (all.length >= SEARCH_FROM) search('Find a project');
     const groupOf = p => (p.pinned ? 0 : p.shared ? 2 : 1);
-    const frozen = chrome.menuGroups || (chrome.menuGroups = new Map(all.map(p => [p.key, groupOf(p)])));
-    const order = new Map(all.map((p, i) => [p.key, i]));
-    const groups = [['Pinned'], ['Your projects'], ['Shared with you']].map(([title]) => [title, []]);
-    for (const p of all) groups[frozen.has(p.key) ? frozen.get(p.key) : groupOf(p)][1].push(p);
-    groups[0][1].sort((a, b) => (a.pinned || Infinity) - (b.pinned || Infinity) || order.get(a.key) - order.get(b.key));
+    if (!refreshing) menuGroups = new Map(all.map(p => [p.key, groupOf(p)]));
+    const groups = ['Pinned', 'Your projects', 'Shared with you'].map(title => [title, []]);
+    for (const p of all) groups[menuGroups.has(p.key) ? menuGroups.get(p.key) : groupOf(p)][1].push(p);
+    // Sorting is stable, so projects unpinned while the menu is open keep their recent-first order.
+    groups[0][1].sort((a, b) => (a.pinned || Infinity) - (b.pinned || Infinity));
     for (const [title, list] of groups) {
       if (!list.length) continue;
       label(title, { filterGroup: true });
@@ -984,7 +916,7 @@
           lead: projectBadge(p),
           hint: p.shared && p.owner ? '@' + p.owner : '',
           title: projectTitle(p) + '\n' + NEW_TAB_CLICK + ': new tab · P: pin',
-          current: !!chrome.csProject && chrome.csProject.key === p.key,
+          current: !!csProject && csProject.key === p.key,
           filter: p.name + ' ' + (p.owner || ''),
           side: {
             icon: 'pin',
@@ -999,183 +931,6 @@
     separator();
     add('All Cinema Studio projects', () => openAfterActive(HOME + 'generate?view=projects'), { icon: 'cinema' });
     add('Manage projects…', () => hf.projectAction('manage'), { icon: 'sliders' });
-  }
-
-  function toggleMenu(anchor, build, align) {
-    const same = chrome.menu && chrome.menu.anchor === anchor;
-    closeMenu();
-    chrome.menuQuery = '';
-    chrome.menuGroups = null;
-    if (!same) openMenu(anchor, build, align);
-  }
-
-  // Everything in a menu that takes keyboard focus, in order.
-  function focusables(menu) {
-    return [...menu.querySelectorAll('.hf-menu-search, .hf-menu-item:not(:disabled), .hf-menu-side')];
-  }
-
-  // Rebuilds the menu if `build` is the one open, keeping keyboard focus on the same item.
-  function refreshMenu(build) {
-    if (!chrome.menu || chrome.menu.build !== build) return;
-    const { anchor, align, element } = chrome.menu;
-    const focusIndex = focusables(element).indexOf(document.activeElement);
-    closeMenu();
-    openMenu(anchor, build, align, focusIndex < 0 ? null : focusIndex);
-  }
-
-  // Hides the items that do not match the search box, and the group labels with them.
-  function filterMenu(menu, query) {
-    const q = query.trim().toLowerCase();
-    let shown = 0;
-    for (const item of menu.querySelectorAll('[data-filter]')) {
-      const match = !q || item.dataset.filter.toLowerCase().includes(q);
-      (item.closest('.hf-menu-row') || item).hidden = !match;
-      if (match) shown++;
-    }
-    for (const groupLabel of menu.querySelectorAll('.hf-menu-filter-group')) groupLabel.hidden = !!q;
-    menu.querySelector('.hf-menu-none').hidden = !q || shown > 0;
-  }
-
-  // focusIndex: of focusables(menu); null focuses the search box, or else the first item.
-  function openMenu(anchor, build, align, focusIndex = null) {
-    const menu = el('div', 'hf-menu');
-    menu.setAttribute('role', 'menu');
-    let searchBox = null;
-    build({
-      // opts: { disabled, icon, lead (node), checked, current, title, hint (quiet text at the end),
-      //         filter (search text), side: { icon, label, on, onClick } (a small button at the end of the row) }
-      add: (text, onClick, opts = {}) => {
-        const item = el('button', 'hf-menu-item');
-        const checkable = opts.checked !== undefined;
-        item.type = 'button';
-        item.setAttribute('role', checkable ? 'menuitemcheckbox' : 'menuitem');
-        item.disabled = !!opts.disabled;
-        if (opts.title) item.title = opts.title;
-        if (opts.filter) item.dataset.filter = opts.filter;
-        if (opts.current) item.classList.add('hf-current');
-        if (opts.lead) item.appendChild(el('span', 'hf-menu-lead')).appendChild(opts.lead);
-        else if (opts.icon) item.appendChild(icon(opts.icon));
-        item.appendChild(el('span', 'hf-menu-text', text));
-        if (opts.hint) item.appendChild(el('span', 'hf-menu-hint', opts.hint));
-        if (checkable) {
-          item.setAttribute('aria-checked', String(!!opts.checked));
-          const check = icon('check');
-          check.classList.add('hf-menu-check');
-          item.appendChild(check);
-        }
-        item.addEventListener('click', e => {
-          if (!checkable) closeMenu();
-          if (onClick) onClick(e);
-        });
-        if (!opts.side) {
-          menu.appendChild(item);
-          return;
-        }
-        const row = el('div', 'hf-menu-row');
-        const side = el('button', 'hf-menu-side');
-        side.type = 'button';
-        side.title = opts.side.label;
-        side.setAttribute('aria-label', opts.side.label + ': ' + text);
-        side.setAttribute('aria-pressed', String(!!opts.side.on));
-        side.appendChild(icon(opts.side.icon));
-        side.tabIndex = -1;
-        side.addEventListener('click', opts.side.onClick);
-        row.append(item, side);
-        menu.appendChild(row);
-      },
-      label: (text, opts = {}) => menu.appendChild(el('div', 'hf-menu-label' + (opts.filterGroup ? ' hf-menu-filter-group' : ''), text)),
-      separator: () => menu.appendChild(el('div', 'hf-menu-separator')),
-      search: placeholder => {
-        const box = el('label', 'hf-menu-search-box');
-        searchBox = el('input', 'hf-menu-search');
-        searchBox.type = 'search';
-        searchBox.placeholder = placeholder;
-        searchBox.spellcheck = false;
-        searchBox.setAttribute('aria-label', placeholder);
-        searchBox.value = chrome.menuQuery;
-        searchBox.addEventListener('input', () => {
-          chrome.menuQuery = searchBox.value;
-          filterMenu(menu, searchBox.value);
-        });
-        searchBox.addEventListener('keydown', e => {
-          if (e.key !== 'Enter') return;
-          e.preventDefault();
-          const first = items().find(i => i.dataset.filter);
-          if (first) first.click();
-        });
-        box.append(icon('search'), searchBox);
-        menu.append(box, el('div', 'hf-menu-label hf-menu-none', 'No matching projects'));
-      },
-    });
-    if (searchBox) filterMenu(menu, searchBox.value);
-
-    const box = anchor.getBoundingClientRect();
-    menu.style.top = Math.round(box.bottom + 4) + 'px';
-    if (align === 'left') menu.style.left = Math.round(box.left) + 'px';
-    else menu.style.right = Math.round(document.documentElement.clientWidth - box.right) + 'px';
-    document.body.appendChild(menu);
-    anchor.setAttribute('aria-expanded', 'true');
-    anchor.classList.add('hf-open');
-    document.body.classList.add('hf-menu-open');
-
-    const items = () => [...menu.querySelectorAll('.hf-menu-item:not(:disabled)')].filter(i => !i.closest('[hidden]'));
-    // Up and Down move between items; Right reaches a row's pin and Left goes back; P toggles it.
-    const onKey = e => {
-      const active = document.activeElement;
-      const row = active.closest('.hf-menu-row');
-      const inSearch = active === searchBox;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeMenu();
-        anchor.focus();
-      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        const list = items();
-        const from = row ? row.querySelector('.hf-menu-item') : active;
-        const i = list.indexOf(from);
-        const next = e.key === 'ArrowDown' ? i + 1 : (i < 0 ? 0 : i) - 1;
-        if (list.length) list[(next + list.length) % list.length].focus();
-      } else if (row && !inSearch && e.key === 'ArrowRight') {
-        e.preventDefault();
-        row.querySelector('.hf-menu-side').focus();
-      } else if (row && !inSearch && e.key === 'ArrowLeft') {
-        e.preventDefault();
-        row.querySelector('.hf-menu-item').focus();
-      } else if (row && !inSearch && (e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        e.preventDefault();
-        row.querySelector('.hf-menu-side').click();
-      }
-    };
-    const onDown = e => {
-      if (!menu.contains(e.target) && !anchor.contains(e.target)) closeMenu();
-    };
-    window.addEventListener('keydown', onKey, true);
-    window.addEventListener('pointerdown', onDown, true);
-    window.addEventListener('blur', closeMenu);
-    chrome.menu = {
-      element: menu,
-      anchor,
-      build,
-      align,
-      dispose: () => {
-        window.removeEventListener('keydown', onKey, true);
-        window.removeEventListener('pointerdown', onDown, true);
-        window.removeEventListener('blur', closeMenu);
-      },
-    };
-    const target = focusIndex === null ? searchBox || items()[0] : focusables(menu)[focusIndex] || items()[0];
-    if (target) target.focus();
-  }
-
-  function closeMenu() {
-    const menu = chrome.menu;
-    if (!menu) return;
-    chrome.menu = null;
-    menu.dispose();
-    menu.element.remove();
-    menu.anchor.setAttribute('aria-expanded', 'false');
-    menu.anchor.classList.remove('hf-open');
-    document.body.classList.remove('hf-menu-open');
   }
 
   function refreshUi() {
@@ -1194,8 +949,7 @@
       setTimeout(() => item.remove(), 200);
     };
     if (filePath) {
-      const show = el('button', 'hf-toast-action', SHOW_IN_FOLDER);
-      show.type = 'button';
+      const show = el('button', 'hf-toast-action', 'Show in ' + FOLDER);
       show.addEventListener('click', () => { hf.showInFolder(filePath); dismiss(); });
       item.appendChild(show);
       setLastFile(filePath);
@@ -1230,7 +984,6 @@
     input.setAttribute('aria-labelledby', 'hf-modal-title');
     const actions = el('div', 'hf-modal-actions');
     const cancel = el('button', 'hf-button', 'Cancel');
-    cancel.type = 'button';
     const ok = el('button', 'hf-button hf-button-primary', okLabel || 'OK');
     ok.type = 'submit';
     actions.append(cancel, ok);
@@ -1460,13 +1213,13 @@
     document.body.classList.toggle('hf-mac', IS_MAC);
 
     buildToolbar();
+    api = createDock();
+    setLocked(locked);
     setWorkspaces(state.workspaces);
     setGenerating(state.generating);
     setClaudeWaiting(state.claudeWaiting);
     setCsProjects(state.csProjects);
     setQuickSections(state.quickSections);
-    api = createDock();
-    setLocked(locked);
     shieldWebviews();
     dropOnHeaderWidgets();
     applyLayout(state.layout);
