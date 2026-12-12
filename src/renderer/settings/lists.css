@@ -1,0 +1,203 @@
+/* The Projects and Workspaces pages (lists.js). Loaded after settings.css, whose rules it builds on. */
+
+.pj-list:empty,
+.ws-list:empty { display: none; }
+
+.pj-row {
+  padding: 12px 14px 12px 16px;
+  scroll-margin: 16px 0;
+}
+
+.pj-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+/* The project's lettered badge, as on the toolbar (colour from shared/badge.js) */
+.pj-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+}
+.pj-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.pj-open,
+.pj-pin { flex: 0 0 auto; }
+.pj-pin { display: inline-flex; align-items: center; gap: 6px; }
+.pj-pin svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pj-pin.is-on svg { fill: var(--accent); stroke: var(--accent); }
+.pj-owner { margin-right: auto; }
+
+.pj-body { padding-left: 28px; }
+.pj-rename-hint { margin-top: 4px; color: var(--muted); font-size: 12px; }
+
+.pj-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 24px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pj-forget { color: var(--faint); }
+
+.pj-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  margin-top: 4px;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 12.5px;
+}
+.pj-line > svg { flex: 0 0 15px; width: 15px; height: 15px; }
+.pj-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+  user-select: text;
+}
+.pj-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ws-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 10px 10px 16px;
+  scroll-margin: 16px 0;
+}
+.pj-row.flash,
+.ws-row.flash { animation: row-flash 1.6s ease-out; }
+@keyframes row-flash {
+  0%, 30% { background: rgba(209, 254, 23, 0.06); }
+}
+
+.ws-main {
+  flex: 1;
+  min-width: 0;
+}
+.ws-line {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+}
+.item-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: text;
+}
+.item-name:hover { background: var(--surface-2); }
+.item-editor {
+  width: 100%;
+  max-width: 320px;
+  height: 28px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  font-size: 14px;
+  font-weight: 600;
+  user-select: text;
+}
+.item-editor:focus-visible { outline: none; }
+.has-error .item-editor { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+
+.ws-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 4px;
+  min-height: 22px;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.ws-meta > :not(:first-child)::before {
+  content: '·';
+  margin-right: 8px;
+  color: var(--faint);
+}
+.item-error { display: none; margin-top: 4px; color: var(--danger); font-size: 12.5px; }
+.has-error .item-error { display: block; }
+
+.ws-load { flex: 0 0 auto; min-width: 64px; }
+
+.ws-tools {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 1px;
+}
+.ws-delete:hover { background: var(--danger-soft); color: var(--danger); }
+
+.empty-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 22px;
+  padding: 18px 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.empty-note svg {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  stroke: var(--faint);
+  stroke-width: 1.6;
+}
+.empty-note p { margin: 0; }
+.empty-note strong { color: var(--text); font-weight: 600; }

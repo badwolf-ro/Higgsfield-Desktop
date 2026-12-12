@@ -7,6 +7,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Higgsfield Settings</title>
   <link rel="stylesheet" href="settings.css">
+  <link rel="stylesheet" href="lists.css">
+  <link rel="stylesheet" href="hotkeys.css">
 </head>
 <body>
   <div class="app">
@@ -47,8 +49,8 @@
         <div class="card">
           <label class="row">
             <span class="row-text">
-              <span class="row-title" id="t-tray">Keep running in the tray when the window is closed</span>
-              <span class="row-desc" id="d-tray">Closing the window hides Higgsfield to the notification area. Quit from the tray icon's menu.</span>
+              <span class="row-title" id="t-tray" data-mac="Keep running when the window is closed">Keep running in the tray when the window is closed</span>
+              <span class="row-desc" id="d-tray" data-mac="Closing the window leaves Higgsfield in the Dock, so generations still finish and alerts still arrive. Click its Dock icon to bring it back; quit with ⌘Q.">Closing the window hides Higgsfield to the notification area. Quit from the tray icon's menu.</span>
             </span>
             <input type="checkbox" class="switch" role="switch" data-setting="tray.closeToTray"
               aria-labelledby="t-tray" aria-describedby="d-tray">
@@ -87,14 +89,14 @@
           <label class="row">
             <span class="row-text">
               <span class="row-title" id="t-notify">Notify me when a generation finishes</span>
-              <span class="row-desc" id="d-notify">Shows a Windows notification when an image or video is ready.</span>
+              <span class="row-desc" id="d-notify" data-mac="Shows a macOS notification when an image or video is ready.">Shows a Windows notification when an image or video is ready.</span>
             </span>
             <input type="checkbox" class="switch" role="switch" data-setting="notifications.generationDone"
               aria-labelledby="t-notify" aria-describedby="d-notify">
           </label>
           <label class="row">
             <span class="row-text">
-              <span class="row-title" id="t-flash">Flash the taskbar button</span>
+              <span class="row-title" id="t-flash" data-mac="Bounce the Dock icon">Flash the taskbar button</span>
               <span class="row-desc" id="d-flash">Draws your eye to Higgsfield when it finishes something while you are in another app.</span>
             </span>
             <input type="checkbox" class="switch" role="switch" data-setting="notifications.flashTaskbar"
@@ -140,7 +142,7 @@
               </div>
               <div class="folder-actions">
                 <button class="btn" type="button" id="choose-folder">Change…</button>
-                <button class="btn" type="button" id="open-folder">Open folder</button>
+                <button class="btn" type="button" id="open-folder" data-mac="Show in Finder">Open folder</button>
               </div>
             </div>
           </div>
@@ -213,6 +215,9 @@
   <script src="../../shared/keys.js"></script>
   <script src="../../shared/actions.js"></script>
   <script src="../../shared/badge.js"></script>
+  <script src="common.js"></script>
+  <script src="hotkeys.js"></script>
+  <script src="lists.js"></script>
   <script src="settings.js"></script>
 </body>
 </html>

@@ -1,0 +1,268 @@
+/* The Hotkeys page (hotkeys.js). Loaded after settings.css, whose rules it builds on. */
+
+.hk-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 10px;
+  margin: 0 -32px;
+  padding: 14px 32px;
+  background: var(--bg);
+}
+.page-hotkeys .page-header { margin-bottom: 4px; }
+
+.search {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search svg {
+  position: absolute;
+  left: 11px;
+  width: 16px;
+  height: 16px;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.search input {
+  width: 100%;
+  height: 34px;
+  padding: 0 12px 0 34px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  user-select: text;
+  transition: border-color 0.12s;
+}
+.search input::placeholder { color: var(--faint); }
+.search input:hover { border-color: rgba(255, 255, 255, 0.2); }
+.search input:focus-visible { outline-offset: 0; border-color: transparent; }
+.search input::-webkit-search-cancel-button { filter: invert(0.7); cursor: pointer; }
+
+.hk-toolbar .btn { height: 34px; }
+
+.hk-group { margin-top: 20px; }
+.hk-group:first-child { margin-top: 4px; }
+.hk-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 4px 8px;
+}
+.hk-group-title { margin: 0; white-space: nowrap; }
+.hk-group-note {
+  margin: 0;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.hk-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 9px 12px 9px 18px;
+  scroll-margin: 72px 0 16px;
+  transition: opacity 0.15s, background-color 0.15s;
+}
+.hk-row:not([hidden]) ~ .hk-row:not([hidden]) { border-top: 1px solid var(--line); }
+
+.hk-info {
+  flex: 1;
+  min-width: 0;
+}
+.hk-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hk-name { font-weight: 500; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.badge svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.hk-hint, .hk-error {
+  display: none;
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 20px;
+}
+.hk-hint { color: var(--muted); }
+.hk-hint .kbd { vertical-align: 1px; margin-right: 1px; }
+.hk-hint-part { white-space: nowrap; }
+.hk-hint-sep { margin: 0 7px; color: var(--faint); }
+.hk-error { color: var(--danger); line-height: 1.4; }
+.hk-row.recording .hk-hint,
+.hk-row.has-error .hk-error { display: block; }
+
+.hk-keys {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  cursor: pointer;
+}
+
+.hk-buttons {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.hk-change { min-width: 72px; }
+.hk-buttons .btn { scroll-margin: 80px 0 24px; }
+
+.keycaps {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 8px 1px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-bottom-color: rgba(0, 0, 0, 0.55);
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2d3238 0%, #22262b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 2px 0 #08090a,
+    0 3px 5px rgba(0, 0, 0, 0.3);
+  color: var(--text);
+  font: 600 12px/1 var(--font);
+  white-space: nowrap;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.kbd-sm {
+  min-width: 0;
+  height: 18px;
+  padding: 0 5px 1px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 0 #08090a;
+}
+.kbd-plus {
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.kbd-empty {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.hk-list.is-recording .hk-row:not(.recording) { opacity: 0.4; }
+body.recording .hk-toolbar > * { opacity: 0.45; transition: opacity 0.15s; }
+
+.hk-row.recording {
+  z-index: 1;
+  background: #1a1e21;
+  box-shadow: inset 0 0 0 1px rgba(209, 254, 23, 0.45);
+}
+.hk-row.recording::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--accent);
+}
+
+.hk-capture {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 3px rgba(209, 254, 23, 0.1);
+  white-space: nowrap;
+}
+.hk-capture-text { color: var(--text); font-size: 13px; font-weight: 500; }
+
+.rec-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(209, 254, 23, 0.8);
+  animation: rec-pulse 1.1s ease-in-out infinite;
+}
+@keyframes rec-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.3; transform: scale(0.7); }
+}
+
+.keycaps-live .kbd:last-child {
+  min-width: 0;
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+.hk-capture.rejected {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  box-shadow: 0 0 0 3px rgba(255, 138, 128, 0.1);
+}
+.hk-capture.rejected .rec-dot { background: var(--danger); box-shadow: none; }
+.hk-capture.rejected .kbd {
+  border-color: rgba(255, 138, 128, 0.45);
+  color: var(--danger);
+}
+
+.hk-row.has-error:not(.recording) { background: var(--danger-soft); }
+
+.hk-row.saved .kbd {
+  animation: kbd-saved 1.6s ease-out;
+}
+@keyframes kbd-saved {
+  0%, 35% {
+    border-color: rgba(209, 254, 23, 0.8);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 0 #08090a, 0 0 0 3px rgba(209, 254, 23, 0.18);
+  }
+}
+
+.hk-empty {
+  margin: 36px 0;
+  color: var(--muted);
+  text-align: center;
+}
