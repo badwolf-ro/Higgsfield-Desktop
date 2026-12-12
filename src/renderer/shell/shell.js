@@ -590,9 +590,17 @@
     }
   }
 
-  function openAfterActive(url) {
+  function openAfterActive(url, background) {
     const panel = activePanel();
-    return openTab({ url, index: panel ? indexAfter(panel) : undefined });
+    return openTab({ url, background, index: panel ? indexAfter(panel) : undefined });
+  }
+
+  // Goes to a tab already showing what `shows` matches, the active one first, or opens `url`.
+  function showOrOpen(shows, url, newTab) {
+    const active = activePage();
+    const page = newTab ? null : (active && shows(active) ? active : [...pages.values()].find(shows));
+    if (page) showPage(page);
+    else openAfterActive(url);
   }
 
   function resetLayout() {
@@ -758,12 +766,8 @@
     }
   }
 
-  // Goes to a tab already showing the section, or opens one.
   function openSection(section, newTab) {
-    const shows = page => page && sectionFor(page.url) === section;
-    const page = newTab ? null : (shows(activePage()) ? activePage() : [...pages.values()].find(shows));
-    if (page) showPage(page);
-    else openAfterActive(section.url);
+    showOrOpen(page => sectionFor(page.url) === section, section.url, newTab);
   }
 
   function setQuickSections(ids) {
@@ -779,7 +783,7 @@
     chrome.quickBox.replaceChildren(...buttons);
     syncQuickSections();
     fitToolbar();
-    if (chrome.menu && chrome.menu.build === quickMenu) reopenMenu();
+    refreshMenu(quickMenu);
   }
 
   // Marks the button of the section, or the pinned project, the active tab is showing.
@@ -798,20 +802,21 @@
   // The Cinema Studio project of the active tab (main detects it), or null.
   function setCsProject(project) {
     chrome.csProject = project.name ? project : null;
-    syncProjectButton();
-    if (chrome.menu && chrome.menu.build === projectMenu) reopenMenu();
-    syncQuickSections();
-    fitToolbar();
+    projectsChanged();
   }
 
   function setCsProjects(items) {
     chrome.csProjects = Array.isArray(items) ? items.filter(p => p && p.key && p.name && isSite(p.url)) : [];
     const pinned = chrome.csProjects.filter(p => p.pinned).sort((a, b) => a.pinned - b.pinned);
     chrome.pinnedBox.replaceChildren(...pinned.map((p, i) => pinnedButton(p, i, pinned.length)));
+    projectsChanged();
+  }
+
+  function projectsChanged() {
     syncProjectButton();
     syncQuickSections();
     fitToolbar();
-    if (chrome.menu && chrome.menu.build === projectMenu) reopenMenu();
+    refreshMenu(projectMenu);
   }
 
   function knownProject(key) {
@@ -872,21 +877,18 @@
     return button;
   }
 
-  // Goes to a tab already inside the project (or one of its folders), or opens one.
+  // A tab inside the project or one of its folders shows it.
   function openProject(project, newTab) {
     const norm = url => {
       try { return decodeURIComponent(pageKey(url)).toLowerCase(); } catch { return pageKey(url).toLowerCase(); }
     };
     const base = norm(project.url);
-    const shows = page => page && (norm(page.url) + '/').startsWith(base + '/');
-    const page = newTab ? null : (shows(activePage()) ? activePage() : [...pages.values()].find(shows));
-    if (page) showPage(page);
-    else openAfterActive(project.url);
+    showOrOpen(page => (norm(page.url) + '/').startsWith(base + '/'), project.url, newTab);
   }
 
   function setWorkspaces(items) {
     chrome.workspaces = Array.isArray(items) ? items : [];
-    if (chrome.menu && chrome.menu.build === workspaceMenu) reopenMenu();
+    refreshMenu(workspaceMenu);
   }
 
   function setLocked(value) {
@@ -1012,9 +1014,10 @@
     return [...menu.querySelectorAll('.hf-menu-search, .hf-menu-item:not(:disabled), .hf-menu-side')];
   }
 
-  // Rebuilds the open menu with fresh contents, keeping keyboard focus on the same item.
-  function reopenMenu() {
-    const { anchor, build, align, element } = chrome.menu;
+  // Rebuilds the menu if `build` is the one open, keeping keyboard focus on the same item.
+  function refreshMenu(build) {
+    if (!chrome.menu || chrome.menu.build !== build) return;
+    const { anchor, align, element } = chrome.menu;
     const focusIndex = focusables(element).indexOf(document.activeElement);
     closeMenu();
     openMenu(anchor, build, align, focusIndex < 0 ? null : focusIndex);
@@ -1278,37 +1281,29 @@
     input.select();
   }
 
-  function withPage(fn) {
-    const page = activePage();
-    if (page) fn(page);
-  }
-
-  function withTarget(command, fn) {
+  // The tab a command names, or the active one.
+  function withPage(command, fn) {
     const page = command.webContentsId == null ? activePage() : pageByContents(command.webContentsId);
     if (page) fn(page);
   }
 
   const COMMANDS = {
-    newTab: c => openTab({
-      url: c.url,
-      background: c.background,
-      index: activePanel() ? indexAfter(activePanel()) : undefined,
-    }),
+    newTab: c => openAfterActive(c.url, c.background),
     closeTab: () => { const panel = activePanel(); if (panel) panel.api.close(); },
     reopenClosedTab: () => { const url = closedUrls.pop(); if (url) openAfterActive(url); },
     nextTab: () => cycle(1),
     prevTab: () => cycle(-1),
     splitRight: () => split('right'),
     splitDown: () => split('bottom'),
-    back: () => withPage(p => p.back()),
-    forward: () => withPage(p => p.forward()),
-    reload: () => withPage(p => p.reload()),
-    hardReload: () => withPage(p => p.hardReload()),
-    home: () => withPage(p => p.home()),
-    zoomIn: c => withTarget(c, p => p.setZoom(stepZoom(p.zoom, 1))),
-    zoomOut: c => withTarget(c, p => p.setZoom(stepZoom(p.zoom, -1))),
-    resetZoom: c => withTarget(c, p => p.setZoom(1)),
-    devTools: () => withPage(p => p.devTools()),
+    back: c => withPage(c, p => p.back()),
+    forward: c => withPage(c, p => p.forward()),
+    reload: c => withPage(c, p => p.reload()),
+    hardReload: c => withPage(c, p => p.hardReload()),
+    home: c => withPage(c, p => p.home()),
+    zoomIn: c => withPage(c, p => p.setZoom(stepZoom(p.zoom, 1))),
+    zoomOut: c => withPage(c, p => p.setZoom(stepZoom(p.zoom, -1))),
+    resetZoom: c => withPage(c, p => p.setZoom(1)),
+    devTools: c => withPage(c, p => p.devTools()),
     focusTab: c => { const page = pageByContents(c.webContentsId); if (page) showPage(page); },
     reloadAll: () => { for (const page of pages.values()) page.hardReload(); },
     resetLayout,
@@ -1353,25 +1348,19 @@
 
   function tabMenu({ panel }) {
     const page = pages.get(panel.id);
-    if (!page) {
-      return [
-        { label: 'Pop out to its own window', action: () => hf.claude.popOut() },
-        'separator',
-        { label: 'Split right', action: () => split('right', panel) },
-        { label: 'Split down', action: () => split('bottom', panel) },
-        'separator',
-        'close',
-      ];
-    }
-    return [
-      { label: 'New tab to the right', action: () => openTab({ group: panel.group, index: indexAfter(panel) }) },
-      { label: 'Duplicate', action: () => openTab({ url: page && page.url, group: panel.group, index: indexAfter(panel) }) },
-      { label: 'Reload', action: () => page && page.reload() },
-      'separator',
+    const splitAndClose = [
       { label: 'Split right', action: () => split('right', panel) },
       { label: 'Split down', action: () => split('bottom', panel) },
       'separator',
       'close',
+    ];
+    if (!page) return [{ label: 'Pop out to its own window', action: () => hf.claude.popOut() }, 'separator', ...splitAndClose];
+    return [
+      { label: 'New tab to the right', action: () => openTab({ group: panel.group, index: indexAfter(panel) }) },
+      { label: 'Duplicate', action: () => openTab({ url: page.url, group: panel.group, index: indexAfter(panel) }) },
+      { label: 'Reload', action: () => page.reload() },
+      'separator',
+      ...splitAndClose,
       'closeOthers',
       'closeRight',
     ];

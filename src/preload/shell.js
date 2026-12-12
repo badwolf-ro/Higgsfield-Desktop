@@ -36,9 +36,5 @@ contextBridge.exposeInMainWorld('hf', {
     onProjects: cb => listen('claude:projects', cb),
     onReset: cb => listen('claude:reset', cb),
   },
-  onCommand: cb => {
-    const listener = (_event, command) => cb(command);
-    ipcRenderer.on('shell:command', listener);
-    return () => ipcRenderer.removeListener('shell:command', listener);
-  },
+  onCommand: cb => listen('shell:command', cb),
 });
