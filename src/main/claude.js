@@ -36,12 +36,10 @@ const LINK_MS = 2 * 60 * 60 * 1000; // a result is linked to an approval asked a
 
 let opts = null;
 let win = null;
-let entries = []; // oldest first
+// Oldest first, at most MAX_ENTRIES, so entries are looked up by scanning them.
+let entries = [];
 let seq = 0;
-const byRid = new Map(); // approval request id -> entry
-const byCallId = new Map(); // tool_use_id -> entry
-const jobs = new Map(); // job id -> { id, status, url, model, type }
-const jobOwners = new Map(); // job id -> Set of entries
+const jobs = new Map(); // job id -> { id, status, url, model, type, error }, while an entry lists it
 const pending = new Map(); // rid -> { request, seenAt, answered }
 let lastEventAt = 0;
 let stops = []; // run by dispose()
@@ -134,18 +132,12 @@ function jobsIn(text) {
   try { body = JSON.parse(text); } catch { return []; }
   if (!body || typeof body !== 'object') return [];
   const found = [];
+  const str = v => (typeof v === 'string' ? v : null);
   const add = j => {
     if (!j || typeof j !== 'object') return;
     const id = j.job_id || j.id;
     if (typeof id !== 'string' || !/^[0-9a-f-]{16,}$/i.test(id)) return;
-    found.push({
-      id,
-      status: typeof j.status === 'string' ? j.status : null,
-      url: typeof j.result_url === 'string' ? j.result_url : null,
-      model: typeof j.model === 'string' ? j.model : null,
-      type: typeof j.type === 'string' ? j.type : null,
-      error: typeof j.error === 'string' ? j.error : null,
-    });
+    found.push({ id, status: str(j.status), url: str(j.result_url), model: str(j.model), type: str(j.type), error: str(j.error) });
   };
   for (const k of ['results', 'jobs', 'generations', 'items']) if (Array.isArray(body[k])) body[k].forEach(add);
   if (!found.length && (body.job_id || (body.id && body.status))) add(body);
@@ -173,20 +165,22 @@ function newEntry(e) {
     updated: e.t,
   };
   entries.push(entry);
-  if (entries.length > MAX_ENTRIES) {
-    const old = entries.shift();
-    if (old.rid) byRid.delete(old.rid);
-    if (old.callId) byCallId.delete(old.callId);
-    for (const id of old.jobIds) {
-      const owners = jobOwners.get(id);
-      if (owners) { owners.delete(old); if (!owners.size) { jobOwners.delete(id); jobs.delete(id); } }
-    }
-  }
+  if (entries.length > MAX_ENTRIES) forgetJobs(entries.shift().jobIds);
   return entry;
 }
 
-// The approval this result belongs to: same session and same call, asked recently, no result yet.
-function openAsk(e) {
+const askEntry = rid => (rid ? entries.findLast(x => x.rid === rid) : undefined);
+const listing = id => entries.filter(x => x.jobIds.includes(id));
+
+function forgetJobs(ids) {
+  for (const id of ids) if (!listing(id).length) jobs.delete(id);
+}
+
+// The entry a result belongs to: the one with its call id, else the approval of the same call
+// (same session and key) asked recently that has no result yet.
+function resultEntry(e) {
+  const known = e.id && entries.findLast(x => x.callId === e.id);
+  if (known) return known;
   for (let i = entries.length - 1; i >= 0; i--) {
     const x = entries[i];
     if (e.t - x.t > LINK_MS) break;
@@ -195,16 +189,14 @@ function openAsk(e) {
   return null;
 }
 
-function trackJobs(entry, found) {
+// Merges what is now known of each job; returns the entries that list them.
+function trackJobs(found) {
   const changed = new Set();
   for (const j of found) {
-    if (!entry.jobIds.includes(j.id)) entry.jobIds.push(j.id);
-    if (!jobOwners.has(j.id)) jobOwners.set(j.id, new Set());
-    jobOwners.get(j.id).add(entry);
     const job = jobs.get(j.id) || { id: j.id, status: null, url: null, model: null, type: null, error: null };
     for (const k of ['status', 'url', 'model', 'type', 'error']) if (j[k]) job[k] = j[k];
     jobs.set(j.id, job);
-    for (const owner of jobOwners.get(j.id)) changed.add(owner);
+    for (const x of listing(j.id)) changed.add(x);
   }
   return changed;
 }
@@ -220,12 +212,12 @@ function apply(e) {
     case 'ask':
       entry = newEntry(e);
       entry.approval = e.via === 'app' ? 'waiting' : 'terminal';
-      if (e.rid) { entry.rid = e.rid; byRid.set(e.rid, entry); }
+      if (e.rid) entry.rid = e.rid;
       break;
     case 'decided':
     case 'expired':
     case 'withdrawn':
-      entry = byRid.get(e.rid);
+      entry = askEntry(e.rid);
       if (!entry) return [];
       if (e.ev === 'decided') {
         // The call ran before the app's answer arrived: the terminal answered first, and that stands.
@@ -234,10 +226,7 @@ function apply(e) {
           break;
         }
         // by: 'terminal' is the hook reading the answer given in Claude Code's own prompt.
-        const allow = e.behavior === 'allow';
-        entry.approval = e.by === 'terminal'
-          ? (allow ? 'allowed-terminal' : 'denied-terminal')
-          : (allow ? 'allowed' : 'denied');
+        entry.approval = (e.behavior === 'allow' ? 'allowed' : 'denied') + (e.by === 'terminal' ? '-terminal' : '');
         entry.decision = { behavior: e.behavior, message: e.message || '', by: e.by || 'app', t };
       } else if (!ANSWERED.has(entry.approval)) {
         entry.approval = e.ev;
@@ -248,8 +237,8 @@ function apply(e) {
       break;
     case 'done':
     case 'failed': {
-      entry = (e.id && byCallId.get(e.id)) || openAsk(e) || newEntry(e);
-      if (e.id) { entry.callId = e.id; byCallId.set(e.id, entry); }
+      entry = resultEntry(e) || newEntry(e);
+      if (e.id) entry.callId = e.id;
       if (!entry.input && e.input) entry.input = e.input;
       entry.result = e.ev;
       entry.ms = e.ms || null;
@@ -259,16 +248,17 @@ function apply(e) {
       if (entry.rid) closeRequest(entry.rid, 'its call ran');
       if (e.ev === 'done') {
         entry.resp = shortResp(e.resp);
-        changed = trackJobs(entry, jobsIn(e.resp));
+        const found = jobsIn(e.resp);
+        for (const j of found) if (!entry.jobIds.includes(j.id)) entry.jobIds.push(j.id);
+        changed = trackJobs(found);
       } else {
         entry.error = String(e.error || 'failed').slice(0, MAX_RESP);
       }
       break;
     }
     case 'job': { // from the app's own view of Higgsfield's job stream
-      const owners = jobOwners.get(e.id);
-      if (!owners) return [];
-      changed = trackJobs([...owners][0], [{ id: e.id, status: e.status, url: e.url }]);
+      if (!jobs.has(e.id)) return [];
+      changed = trackJobs([{ id: e.id, status: e.status, url: e.url }]);
       break;
     }
     default:
@@ -349,7 +339,7 @@ function readInbox() {
     if (!e || typeof e !== 'object') { log(`unreadable event file ${name}, deleted`); continue; }
     e.t = Number(e.t) || Date.now();
     log('event ' + describeEvent(e));
-    const before = e.ev === 'done' || e.ev === 'failed' ? (e.id && byCallId.get(e.id)) || openAsk(e) : null;
+    const before = e.ev === 'done' || e.ev === 'failed' ? resultEntry(e) : null;
     lines.push(compact(e, before));
     for (const entry of apply(e)) changed.add(entry);
     lastEventAt = Date.now();
@@ -381,7 +371,7 @@ function readRequests() {
       // Answered in the terminal just as the app answered: the hook has gone, so its answer file is left over.
       let leftover = false;
       try { fs.unlinkSync(decisionFile(rid)); leftover = true; } catch { /* none */ }
-      const entry = byRid.get(rid);
+      const entry = askEntry(rid);
       const known = entry && entry.approval !== 'waiting' ? entry.approval : '';
       log(`card removed: rid=${short(rid)} its hook ended` + (known ? ` (${known})` : ', its answer not reported yet')
         + (leftover ? '; an unused answer file was deleted' : ''));
@@ -603,12 +593,7 @@ function clearHistory() {
   log('activity list cleared');
   opts.settings.update({ claude: { clearedAt: now } });
   entries = entries.filter(e => e.approval === 'waiting');
-  byCallId.clear();
-  for (const [rid, e] of byRid) if (!entries.includes(e)) byRid.delete(rid);
-  for (const [id, owners] of jobOwners) {
-    for (const e of owners) if (!entries.includes(e)) owners.delete(e);
-    if (!owners.size) { jobOwners.delete(id); jobs.delete(id); }
-  }
+  forgetJobs([...jobs.keys()]);
   send('claude:reset', state());
 }
 
@@ -631,9 +616,8 @@ function registerIpc() {
 
 // From notify.js: Higgsfield's live job updates, for jobs Claude started.
 function onJob(id, status, url) {
-  if (!jobOwners.has(id)) return;
   const job = jobs.get(id);
-  if (job && job.status === status && (!url || job.url === url)) return;
+  if (!job || (job.status === status && (!url || job.url === url))) return;
   log(`job ${short(id)} ${status} (from Higgsfield's job stream)`);
   record({ v: 1, t: Date.now(), ev: 'job', id, status, url: url || null });
 }
