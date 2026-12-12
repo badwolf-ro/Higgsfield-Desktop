@@ -18,7 +18,6 @@ function writeJson(file, data, space) {
   }
 }
 
-// A workspace or project name: one line, trimmed, at most MAX_NAME characters.
 function cleanName(name) {
   return String(name || '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
 }

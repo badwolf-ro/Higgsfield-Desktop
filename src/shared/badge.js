@@ -1,10 +1,6 @@
-// A project's lettered badge: its initials and colour, shared by the toolbar and Settings
-// (<script src>, exposed as window.HFBadge).
-//
-// Higgsfield gives a project a colour as a CSS colour name ("lime", "cyan"…). Named colours
-// are drawn in the softer shades of clrs.cc, a nicer palette for the web's defaults; other
-// CSS colours are used as they are. A project without one gets a colour from its id, so it
-// keeps the same colour every time.
+// A project's lettered badge (initials and colour) for the pages (window.HFBadge). Higgsfield's colour
+// names ("lime") are drawn in the softer clrs.cc shades, other CSS colours as they are; a project
+// without one gets a colour from its id, so it keeps the same colour every time.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.HFBadge = factory();

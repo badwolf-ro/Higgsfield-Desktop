@@ -1,9 +1,6 @@
-// Per-tab viewport. Chromium zoom is shared by every tab on the same site, so
-// zooming one Higgsfield tab would zoom them all. Instead each tab gets its own
-// emulated viewport through the DevTools Protocol: a panel narrower than the
-// minimum page width is laid out at that width and scaled down, so the site
-// keeps its desktop layout, and the tab's own zoom works the same way.
-// Clicks and scrolling map correctly through the emulated scale.
+// Chromium zoom is shared by every tab on a site, so each tab gets its own emulated viewport over
+// the DevTools Protocol instead: a panel narrower than the desktop width is laid out at that width
+// and scaled down, and the tab's own zoom works the same way. Clicks and scrolling map through it.
 const cdp = require('./cdp');
 
 // Narrower than this, Higgsfield switches to its small-screen layout.
@@ -60,7 +57,6 @@ function init(options) {
   ({ settings, onInfo, onZoomRequest } = options);
 }
 
-// Called for every tab's webContents.
 function watch(contents) {
   const tab = { contents, width: 0, height: 0, zoom: 1, applied: null, info: null };
   tabs.set(contents.id, tab);

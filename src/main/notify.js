@@ -1,10 +1,6 @@
-// "Generation finished" alerts.
-//
-// Higgsfield reports job progress over one Server-Sent Events stream per user
-// (event `job:status_changed`) and falls back to polling /jobs/status-batch.
-// The site shows no notification of its own for image or video jobs, so each
-// tab's network traffic is read through the Chrome DevTools Protocol and the
-// same "finished" rule the site uses is applied here.
+// "Generation finished" alerts. Higgsfield reports jobs over a Server-Sent Events stream (event
+// `job:status_changed`) and a /jobs/status-batch poll but shows no notification of its own, so each
+// tab's traffic is read over the DevTools Protocol and the site's own "finished" rule applied.
 const { Notification } = require('electron');
 const cdp = require('./cdp');
 
@@ -189,7 +185,6 @@ function handleBody(kind, text, owner) {
   reportStatus();
 }
 
-// Called for every tab's webContents.
 function watch(contents) {
   let dbg;
   try {

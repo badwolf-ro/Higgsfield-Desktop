@@ -1,8 +1,5 @@
-// Keyboard shortcut helpers shared by the main process (require) and
-// renderer pages (<script src>, exposed as window.HFKeys).
-//
-// Canonical accelerator form: modifiers in the order Ctrl, Alt, Shift, Super,
-// then one key, joined with "+", e.g. "Ctrl+Shift+T". Keys come from
+// Shortcut helpers for the main process (require) and pages (window.HFKeys). Canonical form: modifiers
+// in the order Ctrl, Alt, Shift, Super, then one key, e.g. "Ctrl+Shift+T". Keys come from
 // KeyboardEvent.code so shortcuts do not change with the keyboard layout.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();

@@ -1,8 +1,6 @@
-// Cinema Studio project details, read from Higgsfield's own API responses in each
-// tab (Higgsfield calls projects folders). Opening a project fetches it by address
-// (/fnf/generate/<user>/<slug>), which gives its id, real name and owner; the project
-// lists Cinema Studio loads (/fnf/folders/accessible, /fnf/folders/pinned) and
-// single-folder fetches keep the projects already in the app up to date.
+// Cinema Studio project details from Higgsfield's API responses in each tab (it calls projects
+// folders): opening one (/fnf/generate/<user>/<slug>) gives its id, real name and owner; the lists
+// (/fnf/folders/accessible, /pinned) and single-folder fetches update the projects already known.
 const cdp = require('./cdp');
 const projects = require('./projects');
 

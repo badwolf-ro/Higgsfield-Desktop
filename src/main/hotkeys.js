@@ -1,6 +1,5 @@
-// Keyboard shortcuts. App-level shortcuts are matched in before-input-event on
-// the tab UI and each tab's webContents (not through menu accelerators, so the
-// menu can show them without Electron also handling them). The one global
+// App shortcuts are matched in before-input-event on the tab UI and every tab, not through menu
+// accelerators, so the menu can show them without Electron also handling them. The global
 // action is registered system-wide with globalShortcut.
 const { globalShortcut } = require('electron');
 const keys = require('../shared/keys');

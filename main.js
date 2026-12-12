@@ -147,7 +147,6 @@ function workspaceSummaries() {
   return workspaces.list().map(({ id, name }) => ({ id, name }));
 }
 
-// The Cinema Studio project the active tab is in, or null.
 function activeProject() {
   const tab = openTabs.find(t => t.active);
   const entry = tab && tabProjects.get(tab.webContentsId);
@@ -170,7 +169,6 @@ function menuProjects() {
   return projects.list().map(({ key, name, url, owner, shared, color, pinned }) => ({ key, name, url, owner, shared, color, pinned }));
 }
 
-// Called whenever a tab changes page.
 function trackTab(contents, url) {
   const project = projects.seen(url, tabProjects.get(contents.id));
   if (project) tabProjects.set(contents.id, { key: project.key, at: Date.now() });
@@ -311,9 +309,6 @@ async function clearCache() {
   });
 }
 
-// Google does not allow signing in inside an app's embedded browser, so
-// "Continue with Google" runs in a separate Chrome or Edge window instead.
-// Where a tab would go to sign in with a Google account.
 function isGoogleSignIn(url) {
   try { return /^accounts\.google\.[a-z.]+$/.test(new URL(url).hostname); } catch { return false; }
 }

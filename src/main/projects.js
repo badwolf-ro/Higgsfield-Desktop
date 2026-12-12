@@ -1,10 +1,6 @@
-// Cinema Studio projects, picked up automatically. Higgsfield keeps projects
-// on its side (it calls them folders); when a tab is inside one, files
-// downloaded from that tab are saved in a folder named after the project.
-// A project is listed from its address the moment a tab opens it; its real
-// name, id and owner follow from Higgsfield's own API responses (folders.js).
-// Stored in userData/projects.json. Call load() after app 'ready'.
-// Emits 'change' (list) when a project is added, renamed, pinned, moved or forgotten.
+// Cinema Studio projects (Higgsfield calls them folders): listed from a tab's address when it opens
+// one, with the real name, id and owner from Higgsfield's API (folders.js). Downloads from a tab in a
+// project go to its folder. Call load() after app 'ready'. Emits 'change' (list) on every change.
 const { app } = require('electron');
 const { EventEmitter } = require('events');
 const path = require('path');

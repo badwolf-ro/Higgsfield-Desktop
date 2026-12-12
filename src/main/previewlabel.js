@@ -1,7 +1,6 @@
-// Makes Higgsfield's "Preview · 480p" label (shown on low-resolution previews of a
-// result) impossible to miss: bright red with a black outline, a little larger.
-// The label is found by its text rather than by the site's class names, which change
-// with every release; a page script marks it and an inserted stylesheet styles it.
+// Makes Higgsfield's "Preview · 480p" label on low-resolution previews bright red with a black outline.
+// The label is found by its text, not the site's class names, which change with every release;
+// a page script marks it and an inserted stylesheet styles it.
 const { isSite } = require('../shared/actions');
 
 const CLASS = 'hf-preview-label';
@@ -67,7 +66,6 @@ const SCRIPT = `(() => {
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 })()`;
 
-// Called for every tab's webContents.
 function watch(contents) {
   contents.on('dom-ready', () => {
     if (!isSite(contents.getURL())) return;

@@ -1,7 +1,5 @@
-// Saved workspaces, like Unity layouts or DaVinci layout presets: each is a
-// named snapshot of the tab/dock layout, and loading one replaces the current
-// tabs. Stored in userData/workspaces.json. Call load() after app 'ready'.
-// Emits 'change' (list) on every update.
+// Saved workspaces: named snapshots of the tab/dock layout; loading one replaces the current tabs.
+// Call load() after app 'ready'. Emits 'change' (list) on every update.
 const { app } = require('electron');
 const { EventEmitter } = require('events');
 const path = require('path');
