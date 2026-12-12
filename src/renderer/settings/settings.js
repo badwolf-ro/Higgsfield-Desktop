@@ -840,7 +840,7 @@
     announce(`Forgot ${p.name}.`);
     const next = projects[Math.min(index, projects.length - 1)];
     if (next) pjRows.get(next.key).nameBtn.focus();
-    else $('#choose-folder').focus();
+    else $('.nav-item.active').focus();
   }
 
   function initProjects(initial) {
