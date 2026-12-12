@@ -251,7 +251,6 @@ function watch(contents) {
   });
 
   send('Network.enable', { maxTotalBufferSize: 20e6, maxResourceBufferSize: 5e6 });
-  contents.once('destroyed', () => requests.clear());
 }
 
 // options: { settings, icon, getWindow(), getTab(webContentsId), onClick(webContentsId|null), onStatus(count),

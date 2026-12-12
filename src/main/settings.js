@@ -72,7 +72,6 @@ class Settings extends EventEmitter {
     for (const id of Object.keys(this.data.hotkeys)) {
       this.data.hotkeys[id] = keys.normalize(this.data.hotkeys[id]);
     }
-    return this.get();
   }
 
   get() {

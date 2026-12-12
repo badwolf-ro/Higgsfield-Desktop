@@ -55,7 +55,6 @@ function watch(contents) {
       requests.delete(params.requestId);
     }
   });
-  contents.once('destroyed', () => requests.clear());
 }
 
 module.exports = { watch };
