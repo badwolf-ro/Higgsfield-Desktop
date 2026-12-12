@@ -50,7 +50,7 @@
   const TRAILING_BRAND = /\s+[-|—–]\s+Higgsfield\b.*$/i;
 
   function cleanTitle(title) {
-    const t = String(title || '').trim().replace(LEADING_BRAND, '').replace(TRAILING_BRAND, '').trim();
+    const t = (title || '').trim().replace(LEADING_BRAND, '').replace(TRAILING_BRAND, '').trim();
     // Pages without a <title> report their URL.
     if (/^Higgsfield(?:\s+AI)?$/i.test(t) || /^[a-z]+:\/\//i.test(t)) return '';
     return t;
@@ -89,7 +89,7 @@
   }
 
   function baseName(filePath) {
-    return String(filePath).split(/[\\/]/).pop();
+    return filePath.split(/[\\/]/).pop();
   }
 
   const ICONS = {
@@ -850,9 +850,9 @@
     const pinned = !!project && !!(knownProject(project.key) || {}).pinned;
     const named = !!project && !pinned;
     button.classList.toggle('hf-in-project', named);
-    chrome.projectName.textContent = named ? String(project.name) : 'Projects';
+    chrome.projectName.textContent = named ? project.name : 'Projects';
     if (named) {
-      button.title = project.folder ? project.name + '\n' + project.folder : String(project.name);
+      button.title = project.folder ? project.name + '\n' + project.folder : project.name;
       button.setAttribute('aria-label', 'Cinema Studio project: ' + project.name);
     } else {
       button.title = 'Cinema Studio projects';
@@ -1208,7 +1208,7 @@
   function toast(text, filePath) {
     const host = document.getElementById('toasts');
     const item = el('div', 'hf-toast');
-    item.appendChild(el('span', 'hf-toast-text', String(text || '')));
+    item.appendChild(el('span', 'hf-toast-text', text));
     let timer = null;
     const dismiss = () => {
       clearTimeout(timer);
@@ -1316,7 +1316,7 @@
   const COMMANDS = {
     newTab: c => openTab({
       url: c.url,
-      background: !!c.background,
+      background: c.background,
       index: activePanel() ? indexAfter(activePanel()) : undefined,
     }),
     closeTab: () => { const panel = activePanel(); if (panel) panel.api.close(); },
@@ -1345,7 +1345,7 @@
     csProject: setCsProject,
     csProjects: c => setCsProjects(c.items),
     tabProject: c => {
-      if (c.name) tabProjectNames.set(c.webContentsId, String(c.name));
+      if (c.name) tabProjectNames.set(c.webContentsId, c.name);
       else tabProjectNames.delete(c.webContentsId);
       const page = pageByContents(c.webContentsId);
       if (page) {
@@ -1357,14 +1357,14 @@
     viewportInfo: c => {
       const page = pageByContents(c.webContentsId);
       if (!page) return;
-      page.effectiveZoom = Number(c.zoom) || 1;
-      page.fitted = !!c.fitted;
+      page.effectiveZoom = c.zoom;
+      page.fitted = c.fitted;
       refreshUi();
     },
     status: c => setGenerating(c.generating),
     claude: c => setClaudeWaiting(c.waiting),
     claudePanel,
-    fullScreen: c => document.body.classList.toggle('hf-fullscreen', !!c.on),
+    fullScreen: c => document.body.classList.toggle('hf-fullscreen', c.on),
   };
 
   function runCommand(command) {
