@@ -358,7 +358,7 @@
       }
       const timer = el('span', 'hfc-timer');
       timer.dataset.since = p.seenAt;
-      timer.dataset.until = p.seenAt + (Number(p.wait) || 900) * 1000;
+      timer.dataset.until = p.seenAt + p.wait * 1000;
       meta.append(timer);
       ch.append(name, meta);
       card.append(ch, summaryFacts(reqs), promptBox(p.rid, input, reqs));

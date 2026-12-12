@@ -348,9 +348,10 @@ function readInbox() {
     const file = path.join(INBOX, name);
     const e = readJson(file);
     try { fs.unlinkSync(file); } catch { /* another reader got it */ }
-    if (!e) { log(`unreadable event file ${name}, deleted`); continue; }
+    if (!e || typeof e !== 'object') { log(`unreadable event file ${name}, deleted`); continue; }
+    e.t = Number(e.t) || Date.now();
     log('event ' + describeEvent(e));
-    const before = e.ev === 'done' || e.ev === 'failed' ? ((e.id && byCallId.get(e.id)) || openAsk({ ...e, t: Number(e.t) || Date.now() })) : null;
+    const before = e.ev === 'done' || e.ev === 'failed' ? (e.id && byCallId.get(e.id)) || openAsk(e) : null;
     lines.push(compact(e, before));
     for (const entry of apply(e)) changed.add(entry);
     lastEventAt = Date.now();
@@ -368,6 +369,7 @@ function readRequests() {
     if (pending.has(rid)) continue;
     const request = readJson(path.join(REQUESTS, rid + '.json'));
     if (!request || request.rid !== rid) continue;
+    request.wait = Number(request.wait) || 900;
     pending.set(rid, { request, seenAt: now, answered: null });
     changed = true;
     const prefs = opts.settings.get().claude;
@@ -376,7 +378,7 @@ function readRequests() {
     announce(request);
   }
   for (const [rid, p] of pending) {
-    const waitMs = (Number(p.request.wait) || 900) * 1000;
+    const waitMs = p.request.wait * 1000;
     if (!names.has(rid)) {
       // Answered in the terminal just as the app answered: the hook has gone, so its answer file is left over.
       let leftover = false;
@@ -469,7 +471,7 @@ function announce(request) {
 }
 
 function decide(rid, behavior, message) {
-  const p = pending.get(String(rid));
+  const p = pending.get(rid);
   if (!p || p.answered || !['allow', 'deny'].includes(behavior)) {
     log(`${behavior} clicked for rid=${short(rid)}, refused: no longer waiting`);
     return { ok: false, error: 'That request is no longer waiting.' };
@@ -482,7 +484,7 @@ function decide(rid, behavior, message) {
     writeAtomic(path.join(DECISIONS, p.request.rid + '.json'), {
       rid: p.request.rid,
       behavior,
-      message: String(message || '').slice(0, 2000),
+      message: message.slice(0, 2000),
       t: Date.now(),
     });
   } catch (err) {
@@ -624,7 +626,7 @@ function registerIpc() {
   };
   const handle = (channel, fn) => ipcMain.handle(channel, (event, ...args) => (fromWin(event) ? fn(...args) : null));
   handle('claude:get-state', state);
-  handle('claude:decide', (rid, behavior, message) => decide(rid, String(behavior), message));
+  handle('claude:decide', (rid, behavior, message) => decide(String(rid), String(behavior), String(message || '')));
   handle('claude:set-pref', (key, value) => setPref(String(key), value));
   handle('claude:clear', () => { clearHistory(); return true; });
   handle('claude:copy', text => { clipboard.writeText(String(text || '')); return true; });
