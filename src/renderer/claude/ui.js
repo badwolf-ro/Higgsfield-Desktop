@@ -1,6 +1,6 @@
 // The Claude · Higgsfield MCP view: what Claude Code is waiting for an OK on, and its Higgsfield MCP calls.
 // One module, mounted in two places: a panel docked among the tabs (shell) and its own window
-// (claude/index.html). window.HFClaude.mount(root, api, { docked }) -> { dispose(), setDocked(bool) }.
+// (claude/index.html). window.HFClaude.mount(root, api, { docked }) -> { dispose() }.
 // `api` is window.hf.claude in the shell and window.claudeApi in the window; both have the same calls.
 (function () {
   'use strict';
@@ -88,10 +88,10 @@
   function requestsOf(input) {
     const i = input && typeof input === 'object' ? input : {};
     if (Array.isArray(i.requests)) {
-      return i.requests.map((r, n) => ({ index: r && r.index != null ? Number(r.index) : n, params: (r && r.params) || r || {} }));
+      return i.requests.map(r => ({ params: (r && r.params) || r || {} }));
     }
-    if (i.params && typeof i.params === 'object') return [{ index: null, params: i.params }];
-    return [{ index: null, params: i }];
+    if (i.params && typeof i.params === 'object') return [{ params: i.params }];
+    return [{ params: i }];
   }
 
   // A reference's own name, from the line of the prompt that describes it:
@@ -150,7 +150,7 @@
   // ---------- the view ----------
 
   function mount(root, api, options = {}) {
-    let docked = !!options.docked;
+    const docked = !!options.docked;
     const entries = new Map(); // uid -> entry
     const expanded = new Set();
     const openPrompts = new Set(); // "rid" or "uid" whose prompt is shown
@@ -305,7 +305,7 @@
     // Behind "Show prompt": the context, every other setting and the prompt(s).
     function promptBox(key, input, reqs) {
       const box = el('div', 'hfc-more');
-      const toggle = button('hfc-link hfc-more-toggle', '', () => {
+      const toggle = button('hfc-link', '', () => {
         if (openPrompts.has(key)) openPrompts.delete(key); else openPrompts.add(key);
         fill();
       });
@@ -347,7 +347,6 @@
       const focusedRid = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.rid;
       pendingBox.replaceChildren(...pending.map(pendingCard));
       pendingBox.hidden = !pending.length;
-      view.classList.toggle('hfc-has-pending', pending.some(p => !p.answered));
       if (focusedRid) {
         const note = pendingBox.querySelector(`textarea[data-rid="${focusedRid}"]`);
         if (note) { note.focus(); note.setSelectionRange(note.value.length, note.value.length); }
@@ -595,7 +594,6 @@
     api.getState().then(s => applyState(s || {}));
 
     return {
-      setDocked(value) { docked = !!value; renderPlace(); },
       dispose() { for (const d of disposers) if (typeof d === 'function') d(); root.replaceChildren(); },
     };
   }

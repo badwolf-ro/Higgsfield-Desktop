@@ -108,7 +108,7 @@ const QUIET_BEATS = 4;
 function checkHooksAlive() {
   for (const [rid, p] of pending) {
     if (!p.request.touch) continue; // from a hook that does not touch its file
-    let mtime = 0;
+    let mtime;
     try { mtime = fs.statSync(path.join(REQUESTS, rid + '.json')).mtimeMs; } catch { continue; }
     if (mtime !== p.mtime) { p.mtime = mtime; p.quiet = 0; continue; }
     if (++p.quiet < QUIET_BEATS) continue;
@@ -328,7 +328,7 @@ function loadHistory() {
 }
 
 function loadHistoryQuiet() {
-  let text = '';
+  let text;
   try { text = fs.readFileSync(own('history.jsonl'), 'utf8'); } catch { return; }
   if (text.length > HISTORY_MAX) {
     text = text.slice(text.indexOf('\n', text.length - HISTORY_MAX / 2) + 1);
