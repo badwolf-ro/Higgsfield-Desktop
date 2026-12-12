@@ -177,7 +177,7 @@
       this.api = params.api;
       this.url = this.currentUrl = isSite(p.url) ? p.url : HOME;
       this.zoom = validZoom(p.zoom);
-      this.pageTitle = params.title || '';
+      this.pageTitle = params.title;
       pages.set(this.id, this);
       this.mount();
       this.syncTitle();
@@ -390,9 +390,7 @@
         e.preventDefault();
         panelApi.close();
       });
-      this.element.addEventListener('click', e => {
-        if (e.button === 0) focusPanel(panelApi.id);
-      });
+      this.element.addEventListener('click', () => focusPanel(panelApi.id));
     }
 
     setTitle(title) {
@@ -569,7 +567,7 @@
   }
 
   function activePanel() {
-    return api.activePanel || (api.activeGroup && api.activeGroup.activePanel) || api.panels[0];
+    return api.activePanel || api.panels[0];
   }
 
   function activePage() {
@@ -653,7 +651,6 @@
 
   function sendTabs() {
     tabsChanged.cancel();
-    if (!api) return;
     const tabs = collectTabs();
     const json = JSON.stringify(tabs);
     if (json === lastTabs) return;
@@ -665,7 +662,7 @@
 
   function saveNow() {
     saveLayout.cancel();
-    if (api) hf.saveLayout(api.toJSON());
+    hf.saveLayout(api.toJSON());
   }
 
   const saveLayout = debounce(saveNow, 500);
@@ -687,7 +684,7 @@
   }
 
   function loadLayout(command) {
-    applyLayout(command.layout || null);
+    applyLayout(command.layout);
     closedUrls.length = 0;
     saveNow();
     lastTabs = '';
@@ -729,7 +726,7 @@
     const lastFile = el('button', 'hf-last-file');
     lastFile.type = 'button';
     lastFile.hidden = true;
-    lastFile.addEventListener('click', () => { if (chrome.lastFilePath) hf.showInFolder(chrome.lastFilePath); });
+    lastFile.addEventListener('click', () => hf.showInFolder(chrome.lastFilePath));
     const status = el('div', 'hf-status');
     status.append(activity, lastFile);
 
@@ -821,7 +818,7 @@
 
   // The Cinema Studio project of the active tab (main detects it), or null.
   function setCsProject(project) {
-    chrome.csProject = project && project.name ? project : null;
+    chrome.csProject = project.name ? project : null;
     syncProjectButton();
     if (chrome.menu && chrome.menu.build === projectMenu) reopenMenu();
     syncQuickSections();
@@ -919,7 +916,7 @@
 
   function setLocked(value) {
     locked = !!value;
-    if (api) api.updateOptions({ disableDnd: locked });
+    api.updateOptions({ disableDnd: locked });
     const button = chrome.lockButton;
     button.replaceChildren(icon(locked ? 'lock' : 'unlock'));
     button.setAttribute('aria-pressed', String(locked));
@@ -928,7 +925,7 @@
   }
 
   function setGenerating(count) {
-    const n = Math.max(0, Number(count) || 0);
+    const n = count || 0;
     const activity = chrome.activity;
     activity.replaceChildren();
     activity.classList.toggle('hf-busy', n > 0);
@@ -937,7 +934,7 @@
   }
 
   function setClaudeWaiting(count) {
-    const n = Math.max(0, Number(count) || 0);
+    const n = count || 0;
     chrome.claudeButton.classList.toggle('hf-waiting', n > 0);
     chrome.claudeCount.textContent = n > 0 ? String(n) : '';
     chrome.claudeButton.title = n > 0
@@ -1058,8 +1055,7 @@
       if (match) shown++;
     }
     for (const groupLabel of menu.querySelectorAll('.hf-menu-filter-group')) groupLabel.hidden = !!q;
-    const none = menu.querySelector('.hf-menu-none');
-    if (none) none.hidden = !q || shown > 0;
+    menu.querySelector('.hf-menu-none').hidden = !q || shown > 0;
   }
 
   // focusIndex: of focusables(menu); null focuses the search box, or else the first item.
@@ -1148,7 +1144,7 @@
     // Up and Down move between items; Right reaches a row's pin and Left goes back; P toggles it.
     const onKey = e => {
       const active = document.activeElement;
-      const row = active && active.closest && active.closest('.hf-menu-row');
+      const row = active.closest('.hf-menu-row');
       const inSearch = active === searchBox;
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -1372,11 +1368,9 @@
   };
 
   function runCommand(command) {
-    const handler = command && Object.prototype.hasOwnProperty.call(COMMANDS, command.type)
-      ? COMMANDS[command.type] : null;
-    if (!handler) return;
+    if (!Object.hasOwn(COMMANDS, command.type)) return;
     try {
-      handler(command);
+      COMMANDS[command.type](command);
     } catch (err) {
       console.error('shell command failed', command.type, err);
     }
@@ -1415,7 +1409,7 @@
     const body = document.body;
     const release = () => body.classList.remove('hf-pressing');
     window.addEventListener('pointerdown', e => {
-      if (e.button === 0 && e.target.closest && e.target.closest('.dv-tabs-and-actions-container')) {
+      if (e.button === 0 && e.target.closest('.dv-tabs-and-actions-container')) {
         body.classList.add('hf-pressing');
       }
     }, true);
@@ -1428,8 +1422,8 @@
         const open = !!anchor.firstElementChild;
         body.classList.toggle('hf-popover-open', open);
         const focused = document.activeElement;
-        if (open && focused && focused.tagName === 'WEBVIEW') focused.blur();
-        if (!open && api.activePanel && !(focused && focused.closest('input, textarea, .hf-modal, .hf-menu'))) {
+        if (open && focused.tagName === 'WEBVIEW') focused.blur();
+        if (!open && api.activePanel && !focused.closest('input, textarea, .hf-modal, .hf-menu')) {
           focusPanel(api.activePanel.id);
         }
       }).observe(anchor, { childList: true });
@@ -1446,7 +1440,7 @@
     window.addEventListener('pointerup', e => {
       const item = dragged;
       dragged = null;
-      if (!item || locked || !e.target.closest) return;
+      if (!item || locked) return;
       const widget = e.target.closest('.hf-nav, .hf-add, .hf-zoom');
       const target = widget && headerGroups.get(widget);
       if (!target) return;
@@ -1511,7 +1505,7 @@
     setLocked(locked);
     shieldWebviews();
     dropOnHeaderWidgets();
-    applyLayout(state.layout || null);
+    applyLayout(state.layout);
 
     api.onDidLayoutChange(() => {
       saveLayout();
