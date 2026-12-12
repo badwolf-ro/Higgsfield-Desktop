@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, shell, clipboard, screen, session, dialog, ipcMain, webContents } = require('electron');
+const { app, BrowserWindow, Menu, shell, screen, session, dialog, ipcMain, webContents } = require('electron');
 const path = require('path');
 const store = require('./src/main/store');
 const settings = require('./src/main/settings');
@@ -13,6 +13,7 @@ const projects = require('./src/main/projects');
 const folders = require('./src/main/folders');
 const previewLabel = require('./src/main/previewlabel');
 const menu = require('./src/main/menu');
+const pages = require('./src/main/pages');
 const { IS_MAC, PARTITION, isSite, SECTIONS, byId } = require('./src/shared/actions');
 
 // A separate profile folder for testing and development (also gets its own
@@ -25,41 +26,6 @@ const SHELL_PAGE = path.join(__dirname, 'src', 'renderer', 'shell', 'index.html'
 const SETTINGS_PAGE = path.join(__dirname, 'src', 'renderer', 'settings', 'index.html');
 const STATE_FILE = path.join(app.getPath('userData'), 'window-state.json');
 const LAYOUT_FILE = path.join(app.getPath('userData'), 'layout.json');
-
-// Sign-in and payment pages that must open inside the app so the flow
-// can hand the session back to Higgsfield. Paths narrow hosts that also
-// serve ordinary public pages (a Discord invite should go to the browser).
-// Google sign-in is not among them: it cannot work inside the app (see handleGoogleSignIn).
-const FLOW_HOSTS = [
-  { host: /^appleid\.apple\.com$/ },
-  { host: /^login\.(microsoftonline|live)\.com$/ },
-  { host: /^(www\.)?facebook\.com$/, path: /^\/(v[\d.]+\/)?dialog\/oauth/ },
-  { host: /^discord\.com$/, path: /^\/(api\/)?oauth2/ },
-  { host: /^github\.com$/, path: /^\/(login|sessions)/ },
-  { host: /\.clerk\.(com|dev)$|\.accounts\.dev$/ },
-  { host: /^(checkout|pay|js|hooks|m)\.stripe\.com$/ },
-  { host: /^(www\.)?paypal\.com$/ },
-];
-
-function parse(url) {
-  try { return new URL(url); } catch { return null; }
-}
-
-function isFlow(url) {
-  const u = parse(url);
-  return !!u && u.protocol === 'https:' &&
-    FLOW_HOSTS.some(f => f.host.test(u.hostname) && (!f.path || f.path.test(u.pathname)));
-}
-
-function openExternal(url) {
-  const u = parse(url);
-  if (u && ['http:', 'https:', 'mailto:'].includes(u.protocol)) shell.openExternal(url);
-}
-
-// Present as plain Chrome: Google refuses sign-in from UAs that name Electron.
-function cleanUserAgent(ua) {
-  return ua.replace(/\s(?!(?:AppleWebKit|Chrome|Safari)\/)[^\s/()]+\/\S+/g, '');
-}
 
 function loadWindowState() {
   const s = store.readJson(STATE_FILE);
@@ -171,6 +137,16 @@ function showActiveProject() {
 // What the toolbar's Projects menu and pinned project buttons show, most recently used first.
 function menuProjects() {
   return projects.list().map(({ key, id, name, url, owner, shared, color, pinned }) => ({ key, id, name, url, owner, shared, color, pinned }));
+}
+
+// A Higgsfield page (a tab, or a sign-in popup opened from one) is followed into Cinema Studio projects.
+function trackPage(contents) {
+  contents.on('did-navigate', (_e, url) => trackTab(contents, url));
+  contents.on('did-navigate-in-page', (_e, url, isMainFrame) => { if (isMainFrame) trackTab(contents, url); });
+  contents.once('destroyed', () => {
+    tabProjects.delete(contents.id);
+    shownTabNames.delete(contents.id);
+  });
 }
 
 function trackTab(contents, url) {
@@ -311,60 +287,6 @@ async function clearCache() {
   });
 }
 
-function isGoogleSignIn(url) {
-  const u = parse(url);
-  return !!u && /^accounts\.google\.[a-z.]+$/.test(u.hostname);
-}
-
-// Google refuses to sign in to a Google account inside an embedded browser like
-// this app's tabs, and a login moved from a real browser is rejected by
-// Higgsfield's sign-in service. So Continue with Google explains that and offers
-// email sign-in, which works because it is created in the app's own session.
-let googleDialogOpen = false;
-async function handleGoogleSignIn(contents) {
-  if (googleDialogOpen) return;
-  googleDialogOpen = true;
-  try {
-    const { response } = await showMessage({
-      type: 'info',
-      title: 'Higgsfield',
-      message: 'Google sign-in is not available in the app',
-      detail: 'Google does not allow signing in to a Google account inside an app like this one, and making it '
-        + 'work here needs official support from Higgsfield.\n\n'
-        + 'You can sign in to the same account with email instead: Higgsfield emails you a code, and the app '
-        + 'stays signed in afterwards.',
-      buttons: ['Sign in with email', 'Cancel'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true,
-    });
-    if (response === 0 && !contents.isDestroyed()) openEmailSignIn(contents);
-  } finally {
-    googleDialogOpen = false;
-  }
-}
-
-// Opens Higgsfield's own email sign-in in the tab, the same step its page shows
-// behind "Continue with Email".
-function openEmailSignIn(contents) {
-  contents.executeJavaScript(`(async () => {
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
-    const find = labels => [...document.querySelectorAll('button, a, [role="button"]')].find(el => {
-      const t = (el.textContent || '').trim().toLowerCase();
-      return labels.some(l => t === l || t.startsWith(l));
-    });
-    const EMAIL = ['continue with email', 'sign in with email'];
-    const OPEN = ['log in', 'login', 'sign in', 'get started'];
-    for (let i = 0; i < 20; i++) {
-      let email = find(EMAIL);
-      if (email) { email.click(); return; }
-      const open = find(OPEN);
-      if (open) open.click();
-      await sleep(400);
-    }
-  })()`).catch(() => {});
-}
-
 async function clearAllData() {
   const { response } = await showMessage({
     type: 'warning',
@@ -380,118 +302,6 @@ async function clearAllData() {
   const ses = session.fromPartition(PARTITION);
   await Promise.all([ses.clearStorageData(), ses.clearCache(), ses.clearAuthCache()]);
   sendCommand({ type: 'reloadAll' });
-}
-
-function buildContextMenu(contents, p) {
-  const sep = { type: 'separator' };
-  const history = contents.navigationHistory;
-  const groups = [];
-
-  if (p.misspelledWord && p.dictionarySuggestions.length) {
-    groups.push(p.dictionarySuggestions.slice(0, 5).map(word => ({
-      label: word, click: () => contents.replaceMisspelling(word),
-    })));
-  }
-  if (p.linkURL) {
-    groups.push([
-      ...(isSite(p.linkURL) ? [{ label: 'Open Link in New Tab', click: () => sendCommand({ type: 'newTab', url: p.linkURL }) }] : []),
-      { label: 'Open Link in Browser', click: () => openExternal(p.linkURL) },
-      { label: 'Copy Link Address', click: () => clipboard.writeText(p.linkURL) },
-    ]);
-  }
-  if (p.mediaType === 'image' && p.srcURL) {
-    groups.push([
-      { label: 'Save Image', click: () => downloads.save(contents, p.srcURL) },
-      { label: 'Save Image As…', click: () => downloads.saveAs(contents, p.srcURL) },
-      { label: 'Copy Image', click: () => contents.copyImageAt(p.x, p.y) },
-      { label: 'Copy Image Address', click: () => clipboard.writeText(p.srcURL) },
-    ]);
-  }
-  if (p.mediaType === 'video' && p.srcURL) {
-    groups.push([
-      { label: 'Save Video', click: () => downloads.save(contents, p.srcURL) },
-      { label: 'Save Video As…', click: () => downloads.saveAs(contents, p.srcURL) },
-      { label: 'Copy Video Address', click: () => clipboard.writeText(p.srcURL) },
-    ]);
-  }
-  if (p.isEditable) {
-    groups.push([
-      { role: 'cut', enabled: p.editFlags.canCut },
-      { role: 'copy', enabled: p.editFlags.canCopy },
-      { role: 'paste', enabled: p.editFlags.canPaste },
-      { role: 'selectAll' },
-    ]);
-  } else if (p.selectionText.trim()) {
-    groups.push([{ role: 'copy' }]);
-  }
-  groups.push([
-    { label: 'Back', enabled: history.canGoBack(), click: () => history.goBack() },
-    { label: 'Forward', enabled: history.canGoForward(), click: () => history.goForward() },
-    { label: 'Reload', click: () => contents.reload() },
-  ]);
-  groups.push([{ label: 'Inspect Element', click: () => contents.inspectElement(p.x, p.y) }]);
-
-  return Menu.buildFromTemplate(groups.flatMap((g, i) => (i ? [sep, ...g] : g)));
-}
-
-// A Higgsfield page: a tab's webview, or a sign-in popup opened from one.
-function wirePage(contents) {
-  contents.on('did-navigate', (_e, url) => trackTab(contents, url));
-  contents.on('did-navigate-in-page', (_e, url, isMainFrame) => { if (isMainFrame) trackTab(contents, url); });
-  contents.once('destroyed', () => {
-    tabProjects.delete(contents.id);
-    shownTabNames.delete(contents.id);
-  });
-  contents.setWindowOpenHandler(({ url, disposition }) => {
-    if (isGoogleSignIn(url)) {
-      handleGoogleSignIn(contents);
-      return { action: 'deny' };
-    }
-    if (isSite(url)) {
-      sendCommand({ type: 'newTab', url, background: disposition === 'background-tab' });
-      return { action: 'deny' };
-    }
-    if (url === 'about:blank' || isFlow(url)) {
-      return {
-        action: 'allow',
-        overrideBrowserWindowOptions: { icon: ICON, backgroundColor: BACKGROUND, autoHideMenuBar: true },
-      };
-    }
-    openExternal(url);
-    return { action: 'deny' };
-  });
-
-  contents.on('did-create-window', win => wirePage(win.webContents));
-
-  contents.on('will-navigate', (event, url) => {
-    if (isGoogleSignIn(url)) {
-      event.preventDefault();
-      handleGoogleSignIn(contents);
-      return;
-    }
-    // Once a sign-in or checkout flow has left Higgsfield, let it finish
-    // wherever it goes; it returns to Higgsfield on its own.
-    if (isSite(url) || isFlow(url) || !isSite(contents.getURL())) return;
-    event.preventDefault();
-    openExternal(url);
-  });
-  // Higgsfield's sign-in service redirects to Google rather than linking to it.
-  contents.on('will-redirect', event => {
-    if (event.isMainFrame && isGoogleSignIn(event.url)) {
-      event.preventDefault();
-      handleGoogleSignIn(contents);
-    }
-  });
-
-  contents.on('context-menu', (_event, params) => {
-    buildContextMenu(contents, params).popup();
-  });
-}
-
-// The app's own pages (tab UI, settings) never navigate or open windows.
-function lockDown(contents) {
-  contents.on('will-navigate', event => event.preventDefault());
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
 }
 
 function createMainWindow() {
@@ -521,25 +331,9 @@ function createMainWindow() {
   });
 
   const contents = mainWindow.webContents;
-  lockDown(contents);
+  pages.lockDown(contents);
   hotkeys.attach(contents);
-
-  contents.on('will-attach-webview', (event, webPreferences, params) => {
-    if (!isSite(params.src) && !isFlow(params.src)) {
-      event.preventDefault();
-      return;
-    }
-    delete webPreferences.preload;
-    delete webPreferences.preloadURL;
-    webPreferences.nodeIntegration = false;
-    webPreferences.nodeIntegrationInSubFrames = false;
-    webPreferences.contextIsolation = true;
-    webPreferences.sandbox = true;
-    webPreferences.spellcheck = true;
-    // Background tabs must keep polling so generation alerts arrive on time.
-    webPreferences.backgroundThrottling = false;
-    params.partition = PARTITION;
-  });
+  pages.guardWebviews(contents);
 
   if (state.maximized) mainWindow.maximize();
   mainWindow.once('ready-to-show', () => mainWindow.show());
@@ -587,7 +381,7 @@ function openSettings(section = 'general') {
     },
   });
   settingsWindow.setMenu(null);
-  lockDown(settingsWindow.webContents);
+  pages.lockDown(settingsWindow.webContents);
   // The app's shortcuts belong to the main window; ⌘W here closes Settings, as in any Mac app.
   if (IS_MAC) {
     settingsWindow.webContents.on('before-input-event', (event, input) => {
@@ -736,13 +530,15 @@ if (!app.requestSingleInstanceLock()) {
       website: 'https://github.com/badwolf-ro/Higgsfield-Desktop',
     });
   }
-  app.userAgentFallback = cleanUserAgent(app.userAgentFallback);
+  app.userAgentFallback = pages.cleanUserAgent(app.userAgentFallback);
 
   app.on('second-instance', () => tray.showWindow());
 
+  pages.init({ icon: ICON, background: BACKGROUND, sendCommand, showMessage, onPage: trackPage });
+
   app.on('web-contents-created', (_event, contents) => {
     if (contents.getType() !== 'webview') return;
-    wirePage(contents);
+    pages.wirePage(contents);
     hotkeys.attach(contents);
     notify.watch(contents);
     folders.watch(contents);
@@ -757,12 +553,7 @@ if (!app.requestSingleInstanceLock()) {
     currentLayout = store.readJson(LAYOUT_FILE);
     savedLayoutJson = JSON.stringify(currentLayout);
     const ses = session.fromPartition(PARTITION);
-
-    // Only Higgsfield and its sign-in/payment pages get camera, mic, clipboard, notifications.
-    ses.setPermissionRequestHandler((_wc, _permission, callback, details) => {
-      const url = details.requestingUrl || '';
-      callback(isSite(url) || isFlow(url));
-    });
+    pages.guardPermissions(ses);
 
     hotkeys.init({ settings, dispatch });
 
@@ -828,7 +619,7 @@ if (!app.requestSingleInstanceLock()) {
         tray.setWaiting(count);
       },
       // A Higgsfield page opens in a tab; anything else (a result on the CDN) in the browser.
-      openUrl: url => (isSite(url) ? sendCommand({ type: 'newTab', url }) : openExternal(url)),
+      openUrl: url => (isSite(url) ? sendCommand({ type: 'newTab', url }) : pages.openExternal(url)),
       openFolder: dir => shell.openPath(dir),
       projects: () => projects.list(),
       getMainWindow: () => mainWindow,

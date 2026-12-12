@@ -18,13 +18,10 @@ function classify(method, url) {
   return null;
 }
 
+// A list refreshes the projects already known; opening a project also adds it.
 function apply(kind, body) {
-  if (kind === 'list') {
-    const items = Array.isArray(body) ? body : body && Array.isArray(body.items) ? body.items : [];
-    projects.fromHiggsfieldList(items);
-  } else {
-    projects.fromHiggsfield(body, { add: kind === 'opened' });
-  }
+  if (kind !== 'list') projects.fromHiggsfield([body], kind === 'opened');
+  else projects.fromHiggsfield(Array.isArray(body) ? body : body && Array.isArray(body.items) ? body.items : [], false);
 }
 
 // Called for every tab's webContents, after notify.watch has enabled the Network domain.
@@ -43,12 +40,7 @@ function watch(contents) {
     } else if (method === 'Network.loadingFinished' && requests.has(params.requestId)) {
       const kind = requests.get(params.requestId);
       requests.delete(params.requestId);
-      dbg.sendCommand('Network.getResponseBody', { requestId: params.requestId }).then(result => {
-        const text = result.base64Encoded ? Buffer.from(result.body, 'base64').toString('utf8') : result.body;
-        let body;
-        try { body = JSON.parse(text); } catch { return; }
-        apply(kind, body);
-      }).catch(() => {});
+      cdp.responseJson(dbg, params.requestId).then(body => apply(kind, body)).catch(() => {});
     } else if (method === 'Network.loadingFailed') {
       requests.delete(params.requestId);
     }

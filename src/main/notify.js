@@ -174,9 +174,7 @@ function classify(method, url) {
   return null;
 }
 
-function handleBody(kind, text, owner) {
-  let body;
-  try { body = JSON.parse(text); } catch { return; }
+function handleBody(kind, body, owner) {
   if (kind === 'create') registerCreated(body, owner);
   else if (kind === 'batch' && Array.isArray(body.items)) body.items.forEach(item => update(item, false));
   else if (kind === 'jobset' && Array.isArray(body.jobs)) {
@@ -232,11 +230,7 @@ function watch(contents) {
         if (!request) break;
         requests.delete(params.requestId);
         if (request.kind !== 'sse') {
-          send('Network.getResponseBody', { requestId: params.requestId }).then(result => {
-            if (!result) return;
-            const text = result.base64Encoded ? Buffer.from(result.body, 'base64').toString('utf8') : result.body;
-            handleBody(request.kind, text, owner);
-          });
+          cdp.responseJson(dbg, params.requestId).then(body => handleBody(request.kind, body, owner), () => {});
         }
         break;
       case 'Network.loadingFailed':

@@ -191,15 +191,10 @@ class Projects extends EventEmitter {
     return matches.length !== 1 || JSON.stringify(project) !== before;
   }
 
-  // From a tab opening a project, or a single project the site fetched.
-  fromHiggsfield(folder, { add }) {
-    if (this.applyFolder(folder, add)) this.changed();
-  }
-
-  // From a project list the site loaded: refreshes the projects already listed, adds none.
-  fromHiggsfieldList(folders) {
+  // Folders from Higgsfield's API responses; add as for applyFolder.
+  fromHiggsfield(folders, add) {
     let changed = false;
-    for (const folder of folders) changed = this.applyFolder(folder, false) || changed;
+    for (const folder of folders) changed = this.applyFolder(folder, add) || changed;
     if (changed) this.changed();
   }
 
