@@ -13,13 +13,12 @@ const projects = require('./src/main/projects');
 const folders = require('./src/main/folders');
 const previewLabel = require('./src/main/previewlabel');
 const menu = require('./src/main/menu');
-const { PARTITION, isSite, SECTIONS, byId } = require('./src/shared/actions');
+const { IS_MAC, PARTITION, isSite, SECTIONS, byId } = require('./src/shared/actions');
 
 // A separate profile folder for testing and development (also gets its own
 // single-instance lock, so it can run next to the everyday app).
 if (process.env.HIGGSFIELD_PROFILE) app.setPath('userData', process.env.HIGGSFIELD_PROFILE);
 
-const IS_MAC = process.platform === 'darwin';
 const BACKGROUND = '#0f1113';
 const ICON = path.join(__dirname, 'build', 'icon.png');
 const SHELL_PAGE = path.join(__dirname, 'src', 'renderer', 'shell', 'index.html');
@@ -147,10 +146,15 @@ function workspaceSummaries() {
   return workspaces.list().map(({ id, name }) => ({ id, name }));
 }
 
+// The Cinema Studio project a tab is in, or null.
+function tabProject(id) {
+  const entry = tabProjects.get(id);
+  return entry ? projects.get(entry.key) : null;
+}
+
 function activeProject() {
   const tab = openTabs.find(t => t.active);
-  const entry = tab && tabProjects.get(tab.webContentsId);
-  return entry ? projects.get(entry.key) : null;
+  return tab ? tabProject(tab.webContentsId) : null;
 }
 
 let shownProjectKey;
@@ -179,8 +183,7 @@ function trackTab(contents, url) {
 
 // A tab inside a project is titled with the project's name.
 function showTabProject(id) {
-  const entry = tabProjects.get(id);
-  const project = entry && projects.get(entry.key);
+  const project = tabProject(id);
   const name = project ? project.name : null;
   if (shownTabNames.get(id) === name) return;
   shownTabNames.set(id, name);
@@ -189,8 +192,7 @@ function showTabProject(id) {
 
 // Downloads started in a tab that is inside a Cinema Studio project go to its folder.
 function downloadFolderFor(contents) {
-  const entry = contents && tabProjects.get(contents.id);
-  const project = entry && projects.get(entry.key);
+  const project = contents && tabProject(contents.id);
   return project ? projects.folderFor(project) : settings.get().downloads.folder;
 }
 
@@ -310,7 +312,8 @@ async function clearCache() {
 }
 
 function isGoogleSignIn(url) {
-  try { return /^accounts\.google\.[a-z.]+$/.test(new URL(url).hostname); } catch { return false; }
+  const u = parse(url);
+  return !!u && /^accounts\.google\.[a-z.]+$/.test(u.hostname);
 }
 
 // Google refuses to sign in to a Google account inside an embedded browser like

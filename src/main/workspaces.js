@@ -37,6 +37,11 @@ class Workspaces extends EventEmitter {
     return this.items.find(w => w.id === id) || null;
   }
 
+  // Another workspace with this name, ignoring case.
+  named(name, exceptId) {
+    return this.items.find(w => w.id !== exceptId && w.name.toLowerCase() === name.toLowerCase());
+  }
+
   // In the order they were saved.
   list() {
     return this.items.map(w => ({ id: w.id, name: w.name, tabCount: tabCount(w.layout), savedAt: w.savedAt }));
@@ -48,7 +53,7 @@ class Workspaces extends EventEmitter {
     const clean = cleanName(name);
     if (!clean) return { ok: false, error: 'Give the workspace a name.' };
     if (!layout) return { ok: false, error: 'There is no layout to save yet.' };
-    const existing = this.items.find(w => w.name.toLowerCase() === clean.toLowerCase());
+    const existing = this.named(clean);
     if (existing) {
       return { ok: false, code: 'exists', id: existing.id, error: `A workspace called "${existing.name}" already exists.` };
     }
@@ -73,7 +78,7 @@ class Workspaces extends EventEmitter {
     if (!ws) return { ok: false, error: 'That workspace no longer exists.' };
     const clean = cleanName(name);
     if (!clean) return { ok: false, error: 'Give the workspace a name.' };
-    if (this.items.some(w => w.id !== id && w.name.toLowerCase() === clean.toLowerCase())) {
+    if (this.named(clean, id)) {
       return { ok: false, code: 'exists', error: `A workspace called "${clean}" already exists.` };
     }
     ws.name = clean;

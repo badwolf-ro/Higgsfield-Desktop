@@ -115,15 +115,13 @@ function init(opts) {
   opts.session.on('will-download', onWillDownload);
 }
 
-function save(webContents, url) {
-  saveUrls.set(url, (saveUrls.get(url) || 0) + 1);
+function queue(map, webContents, url) {
+  map.set(url, (map.get(url) || 0) + 1);
   webContents.downloadURL(url);
 }
 
-function saveAs(webContents, url) {
-  saveAsUrls.set(url, (saveAsUrls.get(url) || 0) + 1);
-  webContents.downloadURL(url);
-}
+const save = (webContents, url) => queue(saveUrls, webContents, url);
+const saveAs = (webContents, url) => queue(saveAsUrls, webContents, url);
 
 function openFolder(folder = settings.get().downloads.folder) {
   try { fs.mkdirSync(folder, { recursive: true }); } catch { /* still try to open */ }

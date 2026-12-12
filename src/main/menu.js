@@ -1,7 +1,7 @@
 // Application menu. Shortcuts are shown here but handled by hotkeys.js
 // (registerAccelerator: false), so user-configured bindings apply everywhere.
 const { app, Menu } = require('electron');
-const { SECTIONS } = require('../shared/actions');
+const { IS_MAC, SECTIONS } = require('../shared/actions');
 
 function truncate(text, max) {
   return text.length > max ? text.slice(0, max - 1) + '…' : text;
@@ -20,11 +20,10 @@ function build(opts) {
     ...extra,
   });
   const sep = { type: 'separator' };
-  const mac = process.platform === 'darwin';
 
   const workspaceItems = workspaces.length
     ? workspaces.map(w => ({
-      label: mac ? truncate(w.name, 48) : truncate(w.name, 48).replace(/&/g, '&&'),
+      label: IS_MAC ? truncate(w.name, 48) : truncate(w.name, 48).replace(/&/g, '&&'),
       sublabel: `${w.tabCount} ${w.tabCount === 1 ? 'tab' : 'tabs'}`,
       click: () => loadWorkspace(w.id),
     }))
@@ -51,7 +50,7 @@ function build(opts) {
   };
 
   const template = [
-    ...(mac ? [appMenu] : []),
+    ...(IS_MAC ? [appMenu] : []),
     {
       label: '&File',
       submenu: [
@@ -62,14 +61,14 @@ function build(opts) {
         action('openDownloads', 'Open Downloads Folder'),
         action('openClaude', 'Claude MCP Activity'),
         sep,
-        ...(mac ? [] : [
+        ...(IS_MAC ? [] : [
           action('openSettings', 'Settings…'),
           action('openHotkeys', 'Hotkeys…'),
           sep,
         ]),
         action('clearCache', 'Clear Cache'),
         { label: 'Clear All Data and Sign Out…', click: clearAllData },
-        ...(mac ? [] : [sep, { role: 'quit', label: 'Quit Higgsfield' }]),
+        ...(IS_MAC ? [] : [sep, { role: 'quit', label: 'Quit Higgsfield' }]),
       ],
     },
     { role: 'editMenu', label: '&Edit' },
@@ -121,11 +120,11 @@ function build(opts) {
         { label: 'Reset Layout', click: () => sendCommand({ type: 'resetLayout' }) },
       ],
     },
-    ...(mac ? [{ role: 'windowMenu' }] : []),
+    ...(IS_MAC ? [{ role: 'windowMenu' }] : []),
   ];
 
   // "&File": the & marks the Alt-key letter on Windows; macOS has no such letters.
-  if (mac) for (const item of template) if (item.label) item.label = item.label.replace(/&(?!&)/g, '');
+  if (IS_MAC) for (const item of template) if (item.label) item.label = item.label.replace(/&(?!&)/g, '');
   return Menu.buildFromTemplate(template);
 }
 
