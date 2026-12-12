@@ -509,14 +509,9 @@
     return btn;
   }
 
-  function timeValue(when) {
-    const t = typeof when === 'number' ? when : Date.parse(when);
-    return Number.isFinite(t) ? t : null;
-  }
-
-  function relativeTime(when) {
-    const t = timeValue(when);
-    if (t === null) return '';
+  // t: milliseconds since 1970, as main sends lastSeen and savedAt.
+  function relativeTime(t) {
+    if (!Number.isFinite(t)) return '';
     const minutes = Math.round((Date.now() - t) / 60000);
     if (minutes < 1) return 'just now';
     if (minutes < 60) return `${minutes} min ago`;
@@ -531,9 +526,8 @@
       sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
-  function exactTime(when) {
-    const t = timeValue(when);
-    return t === null ? '' : new Date(t).toLocaleString();
+  function exactTime(t) {
+    return Number.isFinite(t) ? new Date(t).toLocaleString() : '';
   }
 
   function tabCountText(n) {
