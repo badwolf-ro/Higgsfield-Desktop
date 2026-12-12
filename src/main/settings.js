@@ -40,7 +40,7 @@ function defaults() {
       place: 'dock', // 'dock': a panel among the tabs; 'window': its own window
       clearedAt: 0, // the activity list shows calls after this time
     },
-    hotkeys: Object.fromEntries(ACTIONS.map(a => [a.id, a.hotkey])),
+    hotkeys: Object.fromEntries(ACTIONS.map(a => [a.id, keys.normalize(a.hotkey)])),
   };
 }
 
