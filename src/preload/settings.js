@@ -8,16 +8,15 @@ function listen(channel, cb) {
 contextBridge.exposeInMainWorld('settingsApi', {
   getState: () => ipcRenderer.invoke('settings:get-state'),
   update: patch => ipcRenderer.invoke('settings:update', patch),
-  setHotkey: (actionId, accelerator) =>
-    ipcRenderer.invoke('settings:set-hotkey', String(actionId), String(accelerator || '')),
+  setHotkey: (actionId, accelerator) => ipcRenderer.invoke('settings:set-hotkey', actionId, accelerator),
   resetHotkeys: () => ipcRenderer.invoke('settings:reset-hotkeys'),
   chooseDownloadFolder: () => ipcRenderer.invoke('settings:choose-folder'),
   openDownloadFolder: () => ipcRenderer.send('settings:open-folder'),
-  setRecording: on => ipcRenderer.send('settings:recording', !!on),
+  setRecording: on => ipcRenderer.send('settings:recording', on),
   onChanged: cb => listen('settings:changed', cb),
   onShowSection: cb => listen('settings:show-section', cb),
-  workspace: (op, args) => ipcRenderer.invoke('settings:workspace', String(op), args || {}),
+  workspace: (op, args) => ipcRenderer.invoke('settings:workspace', op, args),
   onWorkspacesChanged: cb => listen('settings:workspaces-changed', cb),
-  project: (op, args) => ipcRenderer.invoke('settings:project', String(op), args || {}),
+  project: (op, args) => ipcRenderer.invoke('settings:project', op, args),
   onProjectsChanged: cb => listen('settings:projects-changed', cb),
 });

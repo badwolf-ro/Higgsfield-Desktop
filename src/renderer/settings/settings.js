@@ -21,12 +21,11 @@
   // Wording for macOS: the Dock instead of the tray and taskbar, Finder instead of Explorer.
   function adaptToMac() {
     if (!Keys.IS_MAC) return;
-    const text = (sel, value) => { const node = $(sel); if (node) node.textContent = value; };
+    const text = (sel, value) => { $(sel).textContent = value; };
     text('#t-tray', 'Keep running when the window is closed');
     text('#d-tray', 'Closing the window leaves Higgsfield in the Dock, so generations still finish and '
       + 'alerts still arrive. Click its Dock icon to bring it back; quit with ⌘Q.');
-    const menuRow = $('[data-setting="menuBar.autoHide"]');
-    if (menuRow) menuRow.closest('.row').hidden = true;
+    $('[data-setting="menuBar.autoHide"]').closest('.row').hidden = true;
     text('#d-notify', 'Shows a macOS notification when an image or video is ready.');
     text('#t-flash', 'Bounce the Dock icon');
     text('#open-folder', 'Show in Finder');
@@ -59,7 +58,7 @@
   }
 
   function getPath(obj, path) {
-    return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+    return path.split('.').reduce((o, k) => o[k], obj);
   }
 
   function patchFor(path, value) {
@@ -145,14 +144,14 @@
   }
 
   function renderGeneral() {
-    for (const input of $$('input[data-setting]')) input.checked = !!getPath(settings, input.dataset.setting);
+    for (const input of $$('input[data-setting]')) input.checked = getPath(settings, input.dataset.setting);
     const folder = settings.downloads.folder;
     $('#folder-path').textContent = folder;
     $('#folder-path').title = folder;
   }
 
   function bindingOf(id) {
-    return Keys.normalize(settings.hotkeys[id] || '');
+    return Keys.normalize(settings.hotkeys[id]);
   }
 
   function defaultOf(id) {
@@ -252,7 +251,6 @@
 
   function renderRow(id) {
     const r = rows.get(id);
-    if (!r) return;
     const accel = bindingOf(id);
     const def = defaultOf(id);
     const isRec = !!recording && recording.id === id;
@@ -294,7 +292,6 @@
 
   function flashSaved(id) {
     const r = rows.get(id);
-    if (!r) return;
     r.row.classList.remove('saved');
     void r.row.offsetWidth; // restart the animation
     r.row.classList.add('saved');
@@ -309,7 +306,6 @@
     if (recording && recording.id === id) return;
     if (recording) finishRecording();
     const r = rows.get(id);
-    if (!r) return;
     r.errorText = '';
     recording = { id, mods: [], rejected: '', busy: false };
     api.setRecording(true);
@@ -327,8 +323,7 @@
     api.setRecording(false);
     $('#hk-list').classList.remove('is-recording');
     document.body.classList.remove('recording');
-    const r = rows.get(id);
-    if (r) r.errorText = '';
+    rows.get(id).errorText = '';
     renderRow(id);
   }
 
@@ -353,7 +348,7 @@
       res = { ok: false, error: 'Could not save this shortcut.' };
     }
     const stillHere = recording && recording.id === id;
-    if (res && res.ok) {
+    if (res.ok) {
       r.errorText = '';
       if (stillHere) finishRecording();
       apply(res.settings);
@@ -363,7 +358,7 @@
     }
     if (!stillHere) return;
     recording.busy = false;
-    reject((res && res.error) || 'Could not save this shortcut.', accel);
+    reject(res.error, accel);
   }
 
   function onRecordKeyDown(e) {
@@ -409,12 +404,12 @@
       console.error(err);
       res = { ok: false, error: 'Could not reset this shortcut.' };
     }
-    if (res && res.ok) {
+    if (res.ok) {
       r.errorText = '';
       apply(res.settings);
       flashSaved(id);
     } else {
-      r.errorText = (res && res.error) || 'Could not reset this shortcut.';
+      r.errorText = res.error;
       renderRow(id);
       announce(r.errorText);
     }
@@ -484,7 +479,6 @@
     window.addEventListener('keydown', onRecordKeyDown, true);
     window.addEventListener('keyup', onRecordKeyUp, true);
     window.addEventListener('blur', finishRecording);
-    window.addEventListener('beforeunload', () => { if (recording) api.setRecording(false); });
     document.addEventListener('pointerdown', e => {
       if (recording && !rows.get(recording.id).row.contains(e.target)) finishRecording();
     }, true);
@@ -548,20 +542,17 @@
   }
 
   function cleanName(name) {
-    return String(name || '').replace(/\s+/g, ' ').trim();
+    return name.replace(/\s+/g, ' ').trim();
   }
 
-  // Never rejects; a failure without a message gets a generic one.
+  // Never rejects: a failure comes back as { ok: false, error }.
   async function callApi(call) {
-    let res = null;
     try {
-      res = await call();
+      return await call();
     } catch (err) {
       console.error(err);
+      return { ok: false, error: 'Something went wrong. Try again.' };
     }
-    if (!res) res = { ok: false };
-    if (!res.ok && !res.error) res.error = 'Something went wrong. Try again.';
-    return res;
   }
 
   function setRowError(r, message) {
@@ -576,7 +567,6 @@
   }
 
   function flashRow(r) {
-    if (!r) return;
     r.row.classList.remove('flash');
     void r.row.offsetWidth; // restart the animation
     r.row.classList.add('flash');
@@ -617,11 +607,10 @@
   function inlineRename(ctrl) {
     function start(id) {
       const r = ctrl.rows.get(id);
-      const item = ctrl.item(id);
-      if (!r || !item || r.editing) return;
+      if (r.editing) return;
       r.editing = true;
       r.errorText = '';
-      r.editor.value = item.name;
+      r.editor.value = ctrl.item(id).name;
       ctrl.render();
       r.editor.focus();
       r.editor.select();
@@ -760,13 +749,12 @@
     pjRename.wire(key, r);
     pin.addEventListener('click', async () => {
       const p = pjItem(key);
-      if (!p) return;
       if (await pjOp(key, p.pinned ? 'unpin' : 'pin', { key })) {
         announce(p.pinned ? `Unpinned ${p.name} from the toolbar.` : `Pinned ${p.name} to the toolbar.`);
       }
     });
     open.addEventListener('click', async () => {
-      const name = pjItem(key) && pjItem(key).name;
+      const name = pjItem(key).name;
       if (await pjOp(key, 'open', { key })) announce(`Opened ${name} in Cinema Studio.`);
     });
     change.addEventListener('click', () => pjOp(key, 'chooseFolder', { key }));
@@ -806,8 +794,8 @@
     r.pin.setAttribute('aria-pressed', String(!!p.pinned));
     r.pin.title = p.pinned ? 'Remove its button from the toolbar' : 'Give it its own button on the toolbar';
     // Shown right to left so a long path is cut at its start and the project's folder stays in view.
-    r.folderPath.textContent = p.downloadFolder ? '\u200e' + p.downloadFolder + '\u200e' : '';
-    r.folderPath.title = p.downloadFolder || '';
+    r.folderPath.textContent = '\u200e' + p.downloadFolder + '\u200e';
+    r.folderPath.title = p.downloadFolder;
     r.reset.hidden = !p.customFolder;
 
     r.open.title = p.url || '';
@@ -827,7 +815,6 @@
   }
 
   function applyProjects(next) {
-    if (!Array.isArray(next)) return;
     projects = next;
     renderProjects();
   }
@@ -835,7 +822,6 @@
   async function forgetProject(key) {
     const p = pjItem(key);
     const r = pjRows.get(key);
-    if (!p) return;
     const confirmed = await confirmDialog({
       title: `Forget “${p.name}”?`,
       message: 'Nothing is deleted on Higgsfield or on your disk.',
@@ -843,12 +829,12 @@
       tone: 'strong',
     });
     if (!confirmed) {
-      if (r) r.forget.focus();
+      r.forget.focus();
       return;
     }
     const index = projects.findIndex(x => x.key === key);
     if (!(await pjOp(key, 'forget', { key }))) {
-      if (r && r.row.isConnected) r.forget.focus();
+      if (r.row.isConnected) r.forget.focus();
       return;
     }
     announce(`Forgot ${p.name}.`);
@@ -919,7 +905,7 @@
 
     wsRename.wire(id, r, rename);
     load.addEventListener('click', async () => {
-      const name = wsItem(id) && wsItem(id).name;
+      const name = wsItem(id).name;
       if (await wsOp(id, 'load', { id })) {
         flashRow(r);
         announce(`Loaded ${name}.`);
@@ -960,7 +946,6 @@
   }
 
   function applyWorkspaces(next) {
-    if (!Array.isArray(next)) return;
     workspaces = next;
     renderWorkspaces();
   }
@@ -968,7 +953,6 @@
   async function deleteWorkspace(id) {
     const w = wsItem(id);
     const r = wsRows.get(id);
-    if (!w) return;
     const confirmed = await confirmDialog({
       title: `Delete “${w.name}”?`,
       message: 'The saved layout is removed. Your open tabs stay as they are.',
@@ -976,12 +960,12 @@
       tone: 'danger',
     });
     if (!confirmed) {
-      if (r) r.del.focus();
+      r.del.focus();
       return;
     }
     const index = workspaces.findIndex(x => x.id === id);
     if (!(await wsOp(id, 'delete', { id }))) {
-      if (r) r.del.focus();
+      r.del.focus();
       return;
     }
     announce(`Deleted ${w.name}.`);
@@ -996,7 +980,6 @@
   }
 
   function apply(next) {
-    if (!next) return;
     settings = next;
     renderGeneral();
     renderHotkeys();
