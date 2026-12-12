@@ -178,14 +178,15 @@ def rejected(entry, block):
     return bool(block.get("is_error")) and str(text or "").startswith(REJECTED_TEXT)
 
 
-def watch_terminal(base, info, answer, seconds, fallback=None):
+def watch_terminal(base, rid, answer, seconds, fallback=None):
     """Hands the terminal's answer to the app from a detached process, since Claude Code may stop
-    this hook (No in the terminal) or never wait for it (the question went to the terminal)."""
+    this hook (No in the terminal) or never wait for it (the question went to the terminal).
+    fallback: the event reported when no answer can be followed."""
     if not answer.path:
         log("no transcript to read, so the terminal's answer cannot be followed"
-            + (f"; reported {fallback['ev']}" if fallback else ""))
+            + (f"; reported {fallback}" if fallback else ""))
         if fallback:
-            emit(base, {**fallback, **info})
+            emit(base, {"ev": fallback, "rid": rid})
         return
     try:
         pid = os.fork()
@@ -196,7 +197,7 @@ def watch_terminal(base, info, answer, seconds, fallback=None):
         if pid > 0:
             log(f"watcher {pid} follows the terminal's answer for up to {seconds} s")
         if pid < 0 and fallback:
-            emit(base, {**fallback, **info})
+            emit(base, {"ev": fallback, "rid": rid})
         return
     # The child: its own session, so Claude Code stopping the hook does not stop it, and no
     # stdout, so Claude Code is not left waiting on the pipe.
@@ -212,15 +213,15 @@ def watch_terminal(base, info, answer, seconds, fallback=None):
         while time.time() < end:
             got = answer.poll()
             if got:
-                emit(base, {"ev": "decided", "by": "terminal", "behavior": got, **info})
+                emit(base, {"ev": "decided", "by": "terminal", "behavior": got, "rid": rid})
                 log(f"watcher: the terminal answered {got} ({time.time() - start:.1f} s in); reported to the app")
                 break
             time.sleep(1)
         else:
             log(f"watcher: no answer in the transcript after {seconds} s"
-                + (f"; reported {fallback['ev']}" if fallback else "; stopped"))
+                + (f"; reported {fallback}" if fallback else "; stopped"))
             if fallback:
-                emit(base, {**fallback, **info})
+                emit(base, {"ev": fallback, "rid": rid})
     except Exception:
         log("watcher error:\n" + traceback.format_exc())
     finally:
@@ -269,7 +270,7 @@ def ask(base, data):
                if not alive else "approvals are off in the app")
         log(f"{why}: Claude Code asks in the terminal only")
         emit(base, {"ev": "ask", "via": "terminal", "rid": rid, **info, "input": tool_input})
-        watch_terminal(base, {"rid": rid}, answer, WATCH_TERMINAL)
+        watch_terminal(base, rid, answer, WATCH_TERMINAL)
         return None
 
     requests_dir = os.path.join(base, "requests")
@@ -299,7 +300,7 @@ def ask(base, data):
         clear()
         log(f"Claude Code stopped the hook (signal {sig}) after {time.time() - now:.1f} s: "
             "No or Esc in the terminal, or the session ended; card removed")
-        watch_terminal(base, {"rid": rid}, answer, WATCH_AFTER_STOP, fallback={"ev": "withdrawn", "rid": rid})
+        watch_terminal(base, rid, answer, WATCH_AFTER_STOP, fallback="withdrawn")
         os._exit(0)
     for sig in STOP_SIGNALS:
         signal.signal(sig, stopped)
@@ -327,7 +328,7 @@ def ask(base, data):
             if decision.get("rid") != rid or behavior not in ("allow", "deny"):
                 log(f"unreadable answer file from the app: {decision!r}; left to the terminal")
                 finish("withdrawn", {"error": "unreadable decision"})
-                watch_terminal(base, {"rid": rid}, answer, WATCH_TERMINAL)
+                watch_terminal(base, rid, answer, WATCH_TERMINAL)
                 return None
             message = str(decision.get("message") or "").strip()
             finish("decided", {"behavior": behavior, "message": message})
@@ -359,12 +360,12 @@ def ask(base, data):
                 log("approvals were turned off in the app" if beat.get("approvals") is False
                     else f"the app's heartbeat stopped for {time.time() - last_change:.0f} s")
                 finish("withdrawn", {"error": "the app stopped answering; asked in the terminal"})
-                watch_terminal(base, {"rid": rid}, answer, WATCH_TERMINAL)
+                watch_terminal(base, rid, answer, WATCH_TERMINAL)
                 return None
         time.sleep(POLL_SECONDS)
     finish("expired")
     log(f"no answer from the app in {WAIT_SECONDS} s; left to the terminal")
-    watch_terminal(base, {"rid": rid}, answer, WATCH_TERMINAL)
+    watch_terminal(base, rid, answer, WATCH_TERMINAL)
     return None
 
 

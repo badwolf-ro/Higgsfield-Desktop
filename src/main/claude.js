@@ -42,7 +42,7 @@ const jobs = new Map(); // job id -> { id, status, url, model, type }
 const jobOwners = new Map(); // job id -> Set of entries
 const pending = new Map(); // rid -> { request, seenAt, answered }
 let lastEventAt = 0;
-let timers = [];
+let stops = []; // run by dispose()
 
 let quietLog = false; // while the history is replayed at start
 function log(message) {
@@ -313,11 +313,6 @@ function appendHistory(lines) {
 }
 
 function loadHistory() {
-  quietLog = true;
-  try { loadHistoryQuiet(); } finally { quietLog = false; }
-}
-
-function loadHistoryQuiet() {
   let text;
   try { text = fs.readFileSync(own('history.jsonl'), 'utf8'); } catch { return; }
   if (text.length > HISTORY_MAX) {
@@ -325,18 +320,19 @@ function loadHistoryQuiet() {
     try { fs.writeFileSync(own('history.jsonl'), text); } catch { /* kept in memory anyway */ }
   }
   const clearedAt = opts.settings.get().claude.clearedAt || 0;
-  for (const line of text.split('\n')) {
-    if (!line) continue;
-    let e;
-    try { e = JSON.parse(line); } catch { continue; }
-    if (e.t > clearedAt) apply(e);
-  }
+  quietLog = true;
+  try {
+    for (const line of text.split('\n')) {
+      if (!line) continue;
+      let e;
+      try { e = JSON.parse(line); } catch { continue; }
+      if (e.t > clearedAt) apply(e);
+    }
+  } finally { quietLog = false; }
   // Approvals that were still open when the app last closed: their hooks are gone by now.
-  for (const entry of entries) if (entry.approval === 'waiting' && !pendingFor(entry.rid)) entry.approval = 'withdrawn';
-}
-
-function pendingFor(rid) {
-  return rid && fs.existsSync(path.join(REQUESTS, rid + '.json'));
+  for (const entry of entries) {
+    if (entry.approval === 'waiting' && !(entry.rid && fs.existsSync(path.join(REQUESTS, entry.rid + '.json')))) entry.approval = 'withdrawn';
+  }
 }
 
 function readInbox() {
@@ -585,13 +581,9 @@ function place(where) {
   const mode = where === 'window' ? 'window' : 'dock';
   log(mode === 'window' ? 'panel popped out' : 'panel docked');
   opts.settings.update({ claude: { place: mode } });
-  if (mode === 'window') {
-    opts.sendCommand({ type: 'claudePanel', op: 'close' });
-    show();
-  } else {
-    if (win && !win.isDestroyed()) win.close();
-    show();
-  }
+  if (mode === 'window') opts.sendCommand({ type: 'claudePanel', op: 'close' });
+  else if (win && !win.isDestroyed()) win.close();
+  show();
   return { ok: true };
 }
 
@@ -660,20 +652,21 @@ function init(options) {
   // Requests already waiting are picked up once the tab UI has loaded, so they can show docked.
   let started = false;
   const poll = () => { readInbox(); if (started) readRequests(); };
-  timers = [setInterval(beat, BEAT_MS), setInterval(poll, POLL_MS)];
-  const first = setTimeout(() => { started = true; readRequests(); }, 2500);
-  timers.push({ close: () => clearTimeout(first) });
+  const beatTimer = setInterval(beat, BEAT_MS);
+  const pollTimer = setInterval(poll, POLL_MS);
+  const firstRead = setTimeout(() => { started = true; readRequests(); }, 2500);
+  stops = [() => clearInterval(beatTimer), () => clearInterval(pollTimer), () => clearTimeout(firstRead)];
   // Windows sees writes from WSL at once; the interval is the fallback.
   try {
     const w = fs.watch(DIR, { recursive: true }, () => setImmediate(poll));
     w.on('error', err => log('folder watch error, polling only: ' + err.message));
-    timers.push({ close: () => w.close() });
+    stops.push(() => w.close());
   } catch (err) { log('cannot watch the folder, polling only: ' + err.message); }
 }
 
 function dispose() {
-  for (const t of timers) { if (t.close) t.close(); else clearInterval(t); }
-  timers = [];
+  for (const stop of stops) stop();
+  stops = [];
   // Hooks fall back to the terminal at once instead of waiting for the heartbeat to go stale.
   try { fs.unlinkSync(HEARTBEAT); } catch { /* not there */ }
   log(`app quitting: heartbeat removed, ${pending.size} card(s) left to the terminal`);

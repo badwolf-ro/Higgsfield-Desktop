@@ -156,7 +156,7 @@
     let filter = localStorage.getItem('hfc-filter') || 'gen';
     const disposers = [];
 
-    const view = el('div', 'hfc');
+    const view = el('div', docked ? 'hfc hfc-docked' : 'hfc');
     const top = el('header', 'hfc-top');
     const title = el('div', 'hfc-title');
     const mark = el('span', 'hfc-mark', '✱');
@@ -165,7 +165,9 @@
     bridgeLine.addEventListener('click', () => api.openFolder());
     titleText.append(el('h1', null, 'Higgsfield MCP'), bridgeLine);
     title.append(mark, titleText);
-    const placeButton = button('hfc-place', '', () => (docked ? api.popOut() : api.dock()));
+    const placeButton = docked
+      ? button('hfc-place', 'Pop out', () => api.popOut(), 'Move this panel to its own window')
+      : button('hfc-place', 'Dock in app', () => api.dock(), 'Put this back among the app\'s tabs');
     top.append(title, placeButton);
 
     const switches = el('div', 'hfc-switches');
@@ -521,12 +523,6 @@
       if (old) old.replaceWith(row(entry)); else renderList();
     }
 
-    function renderPlace() {
-      placeButton.textContent = docked ? 'Pop out' : 'Dock in app';
-      placeButton.title = docked ? 'Move this panel to its own window' : 'Put this back among the app\'s tabs';
-      view.classList.toggle('hfc-docked', docked);
-    }
-
     function renderPrefs() {
       for (const key of Object.keys(inputs)) inputs[key].checked = !!prefs[key];
       view.classList.toggle('hfc-approvals-off', !prefs.approvals);
@@ -571,7 +567,6 @@
     );
     const timer = setInterval(tick, 1000);
     disposers.push(() => clearInterval(timer));
-    renderPlace();
     api.getState().then(applyState);
 
     return {
