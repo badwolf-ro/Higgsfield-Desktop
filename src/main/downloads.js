@@ -30,10 +30,6 @@ const MIME_EXT = {
   'application/zip': 'zip',
 };
 
-function extensionForMime(mime) {
-  return MIME_EXT[(mime || '').toLowerCase()] || '';
-}
-
 function sanitizeFilename(name) {
   let out = String(name || '')
     .replace(/[<>:"/\\|?*]/g, '')
@@ -44,9 +40,8 @@ function sanitizeFilename(name) {
 }
 
 function withExtension(name, mime) {
-  if (path.extname(name)) return name;
-  const ext = extensionForMime(mime);
-  return ext ? `${name}.${ext}` : name;
+  const ext = MIME_EXT[(mime || '').toLowerCase()];
+  return path.extname(name) || !ext ? name : `${name}.${ext}`;
 }
 
 // Adds " (n)" before the extension until the path is free.

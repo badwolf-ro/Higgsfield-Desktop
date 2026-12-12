@@ -46,10 +46,6 @@ function ownerOf(project) {
   return m ? m[1] : null;
 }
 
-function sameKey(a, b) {
-  return a.toLowerCase() === b.toLowerCase();
-}
-
 class Projects extends EventEmitter {
   constructor() {
     super();
@@ -161,7 +157,7 @@ class Projects extends EventEmitter {
     if (typeof folder.slug !== 'string' || typeof folder.owner_username !== 'string' || !folder.slug || !folder.owner_username) return false;
     const id = folder.id.toLowerCase();
     const key = `slug:@${folder.owner_username}/${folder.slug}`;
-    const matches = this.items.filter(p => p.id === id || p.key === 'id:' + id || sameKey(p.key, key));
+    const matches = this.items.filter(p => p.id === id || p.key === 'id:' + id || p.key.toLowerCase() === key.toLowerCase());
     if (!matches.length && !add) return false;
 
     let project = matches.find(p => p.key.startsWith('slug:')) || matches[0];

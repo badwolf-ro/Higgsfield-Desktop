@@ -1,7 +1,7 @@
 // Application menu. Shortcuts are shown here but handled by hotkeys.js
 // (registerAccelerator: false), so user-configured bindings apply everywhere.
 const { app, Menu } = require('electron');
-const { SECTIONS, byId } = require('../shared/actions');
+const { SECTIONS } = require('../shared/actions');
 
 function truncate(text, max) {
   return text.length > max ? text.slice(0, max - 1) + '…' : text;
@@ -12,8 +12,8 @@ function truncate(text, max) {
 function build(opts) {
   const { dispatch, accelerator, sendCommand, openSettings, clearAllData, workspaces, loadWorkspace, locked } = opts;
 
-  const action = (id, extra) => ({
-    label: byId[id].label,
+  const action = (id, label, extra) => ({
+    label,
     accelerator: accelerator(id),
     registerAccelerator: false,
     click: () => dispatch(id),
@@ -37,8 +37,8 @@ function build(opts) {
     submenu: [
       { role: 'about', label: 'About Higgsfield' },
       sep,
-      action('openSettings', { label: 'Settings…' }),
-      action('openHotkeys', { label: 'Hotkeys…' }),
+      action('openSettings', 'Settings…'),
+      action('openHotkeys', 'Hotkeys…'),
       sep,
       { role: 'services' },
       sep,
@@ -55,19 +55,19 @@ function build(opts) {
     {
       label: '&File',
       submenu: [
-        action('newTab', { label: 'New Tab' }),
-        action('reopenClosedTab', { label: 'Reopen Closed Tab' }),
-        action('closeTab', { label: 'Close Tab' }),
+        action('newTab', 'New Tab'),
+        action('reopenClosedTab', 'Reopen Closed Tab'),
+        action('closeTab', 'Close Tab'),
         sep,
-        action('openDownloads', { label: 'Open Downloads Folder' }),
-        action('openClaude', { label: 'Claude MCP Activity' }),
+        action('openDownloads', 'Open Downloads Folder'),
+        action('openClaude', 'Claude MCP Activity'),
         sep,
         ...(mac ? [] : [
-          action('openSettings', { label: 'Settings…' }),
-          action('openHotkeys', { label: 'Hotkeys…' }),
+          action('openSettings', 'Settings…'),
+          action('openHotkeys', 'Hotkeys…'),
           sep,
         ]),
-        action('clearCache', { label: 'Clear Cache' }),
+        action('clearCache', 'Clear Cache'),
         { label: 'Clear All Data and Sign Out…', click: clearAllData },
         ...(mac ? [] : [sep, { role: 'quit', label: 'Quit Higgsfield' }]),
       ],
@@ -76,37 +76,37 @@ function build(opts) {
     {
       label: '&View',
       submenu: [
-        action('reload', { label: 'Reload' }),
-        action('hardReload', { label: 'Reload Without Cache' }),
+        action('reload', 'Reload'),
+        action('hardReload', 'Reload Without Cache'),
         sep,
-        action('zoomIn', { label: 'Zoom In' }),
-        action('zoomOut', { label: 'Zoom Out' }),
-        action('resetZoom', { label: 'Reset Zoom' }),
+        action('zoomIn', 'Zoom In'),
+        action('zoomOut', 'Zoom Out'),
+        action('resetZoom', 'Reset Zoom'),
         sep,
-        action('toggleFullscreen', { label: 'Full Screen' }),
+        action('toggleFullscreen', 'Full Screen'),
         sep,
-        action('devTools', { label: 'Developer Tools for This Tab' }),
+        action('devTools', 'Developer Tools for This Tab'),
       ],
     },
     {
       label: '&Tabs',
       submenu: [
-        action('back', { label: 'Back' }),
-        action('forward', { label: 'Forward' }),
-        action('home', { label: 'Home' }),
+        action('back', 'Back'),
+        action('forward', 'Forward'),
+        action('home', 'Home'),
         sep,
-        action('newTab', { label: 'New Tab' }),
+        action('newTab', 'New Tab'),
         {
           label: 'Open in New Tab',
-          submenu: SECTIONS.map(s => action('open:' + s.id, { label: s.label })),
+          submenu: SECTIONS.map(s => action('open:' + s.id, s.label)),
         },
-        action('closeTab', { label: 'Close Tab' }),
+        action('closeTab', 'Close Tab'),
         sep,
-        action('nextTab', { label: 'Next Tab' }),
-        action('prevTab', { label: 'Previous Tab' }),
+        action('nextTab', 'Next Tab'),
+        action('prevTab', 'Previous Tab'),
         sep,
-        action('splitRight', { label: 'Split Right' }),
-        action('splitDown', { label: 'Split Down' }),
+        action('splitRight', 'Split Right'),
+        action('splitDown', 'Split Down'),
       ],
     },
     {
@@ -114,10 +114,10 @@ function build(opts) {
       submenu: [
         ...workspaceItems,
         sep,
-        action('saveWorkspace', { label: 'Save Workspace…' }),
+        action('saveWorkspace', 'Save Workspace…'),
         { label: 'Manage Workspaces…', click: () => openSettings('workspaces') },
         sep,
-        action('toggleLock', { label: 'Lock Layout', type: 'checkbox', checked: locked }),
+        action('toggleLock', 'Lock Layout', { type: 'checkbox', checked: locked }),
         { label: 'Reset Layout', click: () => sendCommand({ type: 'resetLayout' }) },
       ],
     },
