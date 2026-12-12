@@ -293,8 +293,7 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.icon-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
-.icon-btn:disabled { opacity: 0.28; cursor: default; }
+.icon-btn:hover { background: var(--surface-2); color: var(--text); }
 
 
 .page-header + .section-label { margin-top: 4px; }
@@ -343,12 +342,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
 .folder-actions { display: flex; gap: 8px; }
 
 /* ---- Cinema Studio projects (Projects page) ---- */
-
-.group-desc {
-  margin: -2px 4px 10px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
 
 .pj-list:empty { display: none; }
 
@@ -542,7 +535,7 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   display: flex;
   gap: 1px;
 }
-.ws-delete:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
+.ws-delete:hover { background: var(--danger-soft); color: var(--danger); }
 
 .empty-note {
   display: flex;

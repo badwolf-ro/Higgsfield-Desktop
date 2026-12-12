@@ -2,9 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 function listen(channel, cb) {
-  const handler = (_e, value) => cb(value);
-  ipcRenderer.on(channel, handler);
-  return () => ipcRenderer.removeListener(channel, handler);
+  ipcRenderer.on(channel, (_e, value) => cb(value));
 }
 
 contextBridge.exposeInMainWorld('settingsApi', {

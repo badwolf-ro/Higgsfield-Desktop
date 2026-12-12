@@ -34,7 +34,7 @@
 
   let settings = null;
   let recording = null; // { id, mods: [], rejected: '', busy }
-  const rows = new Map(); // action id -> { action, row, keys, hint, error, reset, change, errorText }
+  const rows = new Map(); // action id -> { action, row, keys, error, reset, change, errorText }
 
   const $ = sel => document.querySelector(sel);
   const $$ = sel => Array.from(document.querySelectorAll(sel));
@@ -103,7 +103,6 @@
     }
     for (const page of $$('.page')) page.hidden = page.dataset.section !== name;
     if (changed) $('#content').scrollTop = 0;
-    try { history.replaceState(null, '', '?section=' + name); } catch { /* cosmetic only */ }
   }
 
   function currentSection() {
@@ -240,7 +239,7 @@
     const buttons = el('div', 'hk-buttons');
     buttons.append(reset, change);
     row.append(info, keys, buttons);
-    rows.set(action.id, { action, row, keys, hint, error, reset, change, errorText: '' });
+    rows.set(action.id, { action, row, keys, error, reset, change, errorText: '' });
     return row;
   }
 
@@ -691,7 +690,7 @@
       r.editor.addEventListener('blur', () => { if (r.editing) commit(id, { fromBlur: true }); });
     }
 
-    return { start, end, commit, wire };
+    return { wire };
   }
 
   // ---- Cinema Studio projects (Projects page) ----
