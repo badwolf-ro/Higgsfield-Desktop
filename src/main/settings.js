@@ -40,6 +40,7 @@ function defaults() {
       place: 'dock', // 'dock': a panel among the tabs; 'window': its own window
       clearedAt: 0, // the activity list shows calls after this time
     },
+    debug: false, // the Claude panel and its hook write logs/app.log and logs/hook.log (src/main/claude.js)
     hotkeys: Object.fromEntries(ACTIONS.map(a => [a.id, keys.normalize(a.hotkey)])),
   };
 }

@@ -1,7 +1,8 @@
 // The Claude MCP panel: Claude Code's Higgsfield MCP calls and the approvals it asks for. The hook
 // (claude-code/higgsfield-desk.py) and the app share one folder, no port, so WSL terminals work too.
 // Its layout is a contract with installed hooks:
-//   app.json              heartbeat { pid, version, approvals, beat }; stale or approvals off: the terminal asks
+//   app.json              heartbeat { pid, version, approvals, debug, beat }; stale or approvals off: the terminal asks
+//   logs/app.log, logs/hook.log   written only while the Debug logs setting is on (debug in the heartbeat)
 //   inbox/*.json          hook events (ask, decided, expired, withdrawn, done, failed), read in name order
 //   requests/<rid>.json   an approval a hook is waiting for, there only while it waits
 //   decisions/<rid>.json  the answer { rid, behavior: 'allow' | 'deny', message, t }
@@ -44,10 +45,11 @@ const pending = new Map(); // rid -> { request, seenAt, answered }
 let lastEventAt = 0;
 let stops = []; // run by dispose()
 const prefs = () => opts.settings.get().claude;
+const debug = () => opts.settings.get().debug;
 
 let quietLog = false; // while the history is replayed at start
 function log(message) {
-  if (quietLog) return;
+  if (quietLog || !debug()) return;
   try {
     fs.mkdirSync(path.dirname(APP_LOG), { recursive: true });
     try { if (fs.statSync(APP_LOG).size > LOG_MAX) fs.renameSync(APP_LOG, APP_LOG + '.1'); } catch { /* new log */ }
@@ -83,6 +85,7 @@ function beat() {
       pid: process.pid,
       version: app.getVersion(),
       approvals: !!prefs().approvals,
+      debug: debug(),
       beat: Date.now(),
     });
     if (beatError) { log('heartbeat written again'); beatError = ''; }
@@ -627,18 +630,27 @@ function onJob(id, status, url) {
 function init(options) {
   opts = options;
   try { ensureDirs(); } catch (err) { console.warn('Claude bridge unavailable:', err.message); log('folder unavailable: ' + err.message); }
-  const { approvals, place: where } = prefs();
-  log(`app ${app.getVersion()} started; folder ${DIR}; approvals ${approvals ? 'on' : 'off'}, panel ${where}`);
+  const started = () => {
+    const { approvals, place: where } = prefs();
+    return `app ${app.getVersion()}; folder ${DIR}; approvals ${approvals ? 'on' : 'off'}, panel ${where}`;
+  };
+  log('started: ' + started());
+  // The hook reads debug from the heartbeat, so a change goes out at once.
+  opts.settings.on('change', (_settings, patch) => {
+    if (!('debug' in patch)) return;
+    beat();
+    log('debug logs turned on: ' + started());
+  });
   loadHistory();
   registerIpc();
   beat();
   readInbox();
   // Requests already waiting are picked up once the tab UI has loaded, so they can show docked.
-  let started = false;
-  const poll = () => { readInbox(); if (started) readRequests(); };
+  let reading = false;
+  const poll = () => { readInbox(); if (reading) readRequests(); };
   const beatTimer = setInterval(beat, BEAT_MS);
   const pollTimer = setInterval(poll, POLL_MS);
-  const firstRead = setTimeout(() => { started = true; readRequests(); }, 2500);
+  const firstRead = setTimeout(() => { reading = true; readRequests(); }, 2500);
   stops = [() => clearInterval(beatTimer), () => clearInterval(pollTimer), () => clearTimeout(firstRead)];
   // Windows sees writes from WSL at once; the interval is the fallback.
   try {

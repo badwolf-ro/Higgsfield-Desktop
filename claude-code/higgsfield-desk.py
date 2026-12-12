@@ -13,11 +13,12 @@ hook running; No interrupts the turn and sends the hook SIGTERM; an answer the h
 terminal question.
 
 Shared folder: $HIGGSFIELD_MCP_DIR, else ~/.higgsfield-mcp (on WSL: the Windows user's home):
-  app.json             the app's heartbeat {pid, version, approvals, beat}, rewritten every few seconds
+  app.json             the app's heartbeat {pid, version, approvals, debug, beat}, rewritten every few seconds
   inbox/*.json         events from the hook; the app reads, keeps and deletes them
   requests/<rid>.json  a pending approval, present only while the hook waits
   decisions/<rid>.json the app's answer {rid, behavior: allow|deny, message, t}
-Log: logs/hook.log there, one line per step, errors with their traceback (2 MB, then hook.log.1).
+Log: logs/hook.log there, only while the app's Debug logs setting is on (debug in its heartbeat): one line
+per step, errors with their traceback (2 MB, then hook.log.1).
 """
 import glob
 import hashlib
@@ -42,7 +43,7 @@ LOG_MAX = 2_000_000
 # How Claude Code stops a hook. Windows has no SIGHUP (nor fork: there the watcher is skipped).
 STOP_SIGNALS = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGINT", "SIGHUP") if hasattr(signal, name))
 
-LOG = {"file": None, "ctx": ""}  # set in main(): the log file and "tool sid key" of this call
+LOG = {"file": None, "ctx": ""}  # set in main(): the log file (None: no log) and "tool sid key" of this call
 
 
 def log(message):
@@ -377,8 +378,9 @@ def main():
     base = bridge_dir()
     if not base:
         return
-    os.makedirs(os.path.join(base, "logs"), exist_ok=True)
-    LOG["file"] = os.path.join(base, "logs", "hook.log")
+    if (heartbeat(base) or {}).get("debug"):
+        os.makedirs(os.path.join(base, "logs"), exist_ok=True)
+        LOG["file"] = os.path.join(base, "logs", "hook.log")
     event = data.get("hook_event_name")
     tool = str(data.get("tool_name")).split("__")[-1]
     info = common(data)
