@@ -108,7 +108,7 @@ function update(payload, live) {
   }
   if (!job.type && payload.job_set_type) job.type = payload.job_set_type;
   const file = resultFile(payload);
-  if (opts.onJob) opts.onJob(id, status, file);
+  opts.onJob(id, status, file);
   if (file && !job.file) {
     job.file = file;
     if (job.fileDue) fileReady(job);

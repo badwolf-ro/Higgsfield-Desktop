@@ -64,8 +64,8 @@
   }
 
   function badge(project) {
-    const bg = background(project || {});
-    return { text: initials(project && project.name), bg, fg: foreground(bg) };
+    const bg = background(project);
+    return { text: initials(project.name), bg, fg: foreground(bg) };
   }
 
   return { badge };

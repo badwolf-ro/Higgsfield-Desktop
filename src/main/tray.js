@@ -48,14 +48,12 @@ function handleClose(event) {
 
   event.preventDefault();
   const win = getWindow();
-  if (win && !win.isDestroyed()) {
-    // A full-screen window hidden on macOS leaves an empty black Space behind.
-    if (win.isFullScreen()) {
-      win.once('leave-full-screen', () => win.hide());
-      win.setFullScreen(false);
-    } else {
-      win.hide();
-    }
+  // A full-screen window hidden on macOS leaves an empty black Space behind.
+  if (win.isFullScreen()) {
+    win.once('leave-full-screen', () => win.hide());
+    win.setFullScreen(false);
+  } else {
+    win.hide();
   }
 
   if (!s.tray.hintShown) {

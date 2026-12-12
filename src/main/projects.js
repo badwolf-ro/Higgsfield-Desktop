@@ -196,7 +196,7 @@ class Projects extends EventEmitter {
   }
 
   // From a tab opening a project, or a single project the site fetched.
-  fromHiggsfield(folder, { add = false } = {}) {
+  fromHiggsfield(folder, { add }) {
     if (this.applyFolder(folder, add)) this.changed();
   }
 
@@ -210,7 +210,7 @@ class Projects extends EventEmitter {
   // A rename made on Higgsfield, from its live event stream.
   renamedOnHiggsfield(id, name) {
     const clean = cleanName(name);
-    const project = this.items.find(p => p.id && p.id === String(id).toLowerCase());
+    const project = this.items.find(p => p.id === String(id).toLowerCase());
     if (!project || project.customName || !clean || project.name === clean) return;
     project.name = clean;
     this.changed();

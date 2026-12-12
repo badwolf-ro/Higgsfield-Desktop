@@ -55,7 +55,6 @@
 
   // KeyboardEvent.code -> accelerator key, or null for modifier-only and unknown keys.
   function keyFromCode(code) {
-    if (!code) return null;
     let m;
     if ((m = /^Key([A-Z])$/.exec(code))) return m[1];
     if ((m = /^Digit(\d)$/.exec(code))) return m[1];
@@ -128,8 +127,7 @@
   }
 
   // Returns an error message, or null when the shortcut is usable.
-  function validate(accel, opts) {
-    const global = !!(opts && opts.global);
+  function validate(accel, { global } = {}) {
     const canonical = normalize(accel);
     if (!canonical) return 'Not a valid shortcut.';
     const parts = canonical.split('+');

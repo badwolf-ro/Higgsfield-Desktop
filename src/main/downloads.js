@@ -136,11 +136,8 @@ function openFolder(folder = settings.get().downloads.folder) {
 }
 
 function chooseFolder(parentWindow) {
-  const opts = { properties: ['openDirectory', 'createDirectory'] };
-  const promise = parentWindow
-    ? dialog.showOpenDialog(parentWindow, opts)
-    : dialog.showOpenDialog(opts);
-  return promise.then(r => (r.canceled || !r.filePaths.length ? null : r.filePaths[0]));
+  return dialog.showOpenDialog(parentWindow, { properties: ['openDirectory', 'createDirectory'] })
+    .then(r => (r.canceled || !r.filePaths.length ? null : r.filePaths[0]));
 }
 
 module.exports = { init, save, saveAs, openFolder, chooseFolder };

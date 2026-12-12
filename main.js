@@ -226,7 +226,7 @@ function projectOp(op, args) {
 
 async function chooseProjectFolder(key) {
   if (!projects.get(key)) return { ok: false, error: 'That project is no longer in the list.' };
-  const folder = await downloads.chooseFolder(settingsWindow || mainWindow);
+  const folder = await downloads.chooseFolder(settingsWindow);
   return folder ? projects.setFolder(key, folder) : { ok: true };
 }
 
@@ -335,7 +335,7 @@ async function handleGoogleSignIn(contents) {
       cancelId: 1,
       noLink: true,
     });
-    if (response === 0 && contents && !contents.isDestroyed()) openEmailSignIn(contents);
+    if (response === 0 && !contents.isDestroyed()) openEmailSignIn(contents);
   } finally {
     googleDialogOpen = false;
   }
@@ -359,7 +359,7 @@ function openEmailSignIn(contents) {
       if (open) open.click();
       await sleep(400);
     }
-  })().catch(() => {})`).catch(() => {});
+  })()`).catch(() => {});
 }
 
 async function clearAllData() {
@@ -799,7 +799,7 @@ if (!app.requestSingleInstanceLock()) {
       settings,
       icon: ICON,
       getWindow: () => mainWindow,
-      getTab: id => openTabs.find(t => t.webContentsId === id) || null,
+      getTab: id => openTabs.find(t => t.webContentsId === id),
       onFolderRenamed: (id, name) => projects.renamedOnHiggsfield(id, name),
       // Only generations started in a tab that is still open, so the file goes to that tab's folder.
       onFileReady: (id, url) => {

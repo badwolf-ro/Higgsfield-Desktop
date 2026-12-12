@@ -79,8 +79,8 @@ function resetHotkeys() {
 }
 
 function suspendGlobal(on) {
-  if (suspended === !!on) return;
-  suspended = !!on;
+  if (suspended === on) return;
+  suspended = on;
   apply();
 }
 
