@@ -28,17 +28,10 @@
   const headerGroups = new WeakMap(); // header widget element -> its group
   const closedUrls = [];
 
-  function parse(url) {
-    try { return new URL(url); } catch { return null; }
-  }
-
-  function origin(u) {
-    return u.protocol + '//' + u.hostname.replace(/^www\./, '');
-  }
-
   function pageKey(url) {
-    const u = parse(url);
-    return u ? origin(u) + u.pathname.replace(/\/+$/, '') : '';
+    let u;
+    try { u = new URL(url); } catch { return ''; }
+    return u.protocol + '//' + u.hostname.replace(/^www\./, '') + u.pathname.replace(/\/+$/, '');
   }
 
   function sectionFor(url) {
@@ -278,21 +271,13 @@
       this.webview.focus();
     }
 
-    canGoBack() {
-      return this.canBack;
-    }
-
-    canGoForward() {
-      return this.canForward;
-    }
-
     home() {
       if (this.ready) this.webview.loadURL(HOME).catch(() => {});
       else this.webview.setAttribute('src', HOME);
     }
 
-    back() { if (this.canGoBack()) this.webview.goBack(); }
-    forward() { if (this.canGoForward()) this.webview.goForward(); }
+    back() { if (this.canBack) this.webview.goBack(); }
+    forward() { if (this.canForward) this.webview.goForward(); }
     reload() { if (this.ready) this.webview.reload(); }
     hardReload() { if (this.ready) this.webview.reloadIgnoringCache(); }
     devTools() { if (this.ready) this.webview.openDevTools(); }
@@ -361,11 +346,10 @@
   class TabHeader {
     constructor() {
       this.element = el('div', 'hf-tab');
-      this.spinner = el('span', 'hf-tab-spinner');
       this.label = el('span', 'hf-tab-title');
-      this.closeButton = iconButton('close', 'Close tab', () => this.api.close(), 'hf-tab-close');
-      this.closeButton.tabIndex = -1;
-      this.element.append(this.spinner, this.label, this.closeButton);
+      const closeButton = iconButton('close', 'Close tab', () => this.api.close(), 'hf-tab-close');
+      closeButton.tabIndex = -1;
+      this.element.append(el('span', 'hf-tab-spinner'), this.label, closeButton);
       this.disposers = [];
     }
 
@@ -449,8 +433,8 @@
 
     refresh() {
       const page = this.page();
-      this.backButton.disabled = !(page && page.canGoBack());
-      this.forwardButton.disabled = !(page && page.canGoForward());
+      this.backButton.disabled = !(page && page.canBack);
+      this.forwardButton.disabled = !(page && page.canForward);
       this.reloadButton.disabled = !(page && page.ready);
     }
   }
@@ -609,11 +593,6 @@
   function openAfterActive(url) {
     const panel = activePanel();
     return openTab({ url, index: panel ? indexAfter(panel) : undefined });
-  }
-
-  function reopenClosed() {
-    const url = closedUrls.pop();
-    if (url) openAfterActive(url);
   }
 
   function resetLayout() {
@@ -827,16 +806,12 @@
 
   function setCsProjects(items) {
     chrome.csProjects = Array.isArray(items) ? items.filter(p => p && p.key && p.name && isSite(p.url)) : [];
-    const pinned = pinnedProjects();
+    const pinned = chrome.csProjects.filter(p => p.pinned).sort((a, b) => a.pinned - b.pinned);
     chrome.pinnedBox.replaceChildren(...pinned.map((p, i) => pinnedButton(p, i, pinned.length)));
     syncProjectButton();
     syncQuickSections();
     fitToolbar();
     if (chrome.menu && chrome.menu.build === projectMenu) reopenMenu();
-  }
-
-  function pinnedProjects() {
-    return chrome.csProjects.filter(p => p.pinned).sort((a, b) => a.pinned - b.pinned);
   }
 
   function knownProject(key) {
@@ -1320,7 +1295,7 @@
       index: activePanel() ? indexAfter(activePanel()) : undefined,
     }),
     closeTab: () => { const panel = activePanel(); if (panel) panel.api.close(); },
-    reopenClosedTab: reopenClosed,
+    reopenClosedTab: () => { const url = closedUrls.pop(); if (url) openAfterActive(url); },
     nextTab: () => cycle(1),
     prevTab: () => cycle(-1),
     splitRight: () => split('right'),

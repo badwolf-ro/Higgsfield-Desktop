@@ -9,7 +9,6 @@
   --hf-muted: #9aa0a6;
   --hf-accent: #D1FE17;
   --hf-on-accent: #0f1113;
-  --hf-toolbar-height: 36px;
   color-scheme: dark;
 }
 
@@ -59,7 +58,7 @@ button {
   align-items: center;
   gap: 8px;
   flex: none;
-  height: var(--hf-toolbar-height);
+  height: 36px;
   padding: 0 6px 0 8px;
   box-sizing: border-box;
   border-bottom: 1px solid var(--hf-border);
