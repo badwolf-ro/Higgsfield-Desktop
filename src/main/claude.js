@@ -16,6 +16,8 @@ const INBOX = path.join(DIR, 'inbox');
 const REQUESTS = path.join(DIR, 'requests');
 const DECISIONS = path.join(DIR, 'decisions');
 const HEARTBEAT = path.join(DIR, 'app.json');
+const requestFile = rid => path.join(REQUESTS, rid + '.json');
+const decisionFile = rid => path.join(DECISIONS, rid + '.json');
 const APP_LOG = path.join(DIR, 'logs', 'app.log'); // next to the hook's logs/hook.log
 const LOG_MAX = 2 * 1024 * 1024;
 // In userData, read once the app is ready (main.js may move userData to a test profile first).
@@ -43,6 +45,7 @@ const jobOwners = new Map(); // job id -> Set of entries
 const pending = new Map(); // rid -> { request, seenAt, answered }
 let lastEventAt = 0;
 let stops = []; // run by dispose()
+const prefs = () => opts.settings.get().claude;
 
 let quietLog = false; // while the history is replayed at start
 function log(message) {
@@ -81,7 +84,7 @@ function beat() {
     writeAtomic(HEARTBEAT, {
       pid: process.pid,
       version: app.getVersion(),
-      approvals: !!opts.settings.get().claude.approvals,
+      approvals: !!prefs().approvals,
       beat: Date.now(),
     });
     if (beatError) { log('heartbeat written again'); beatError = ''; }
@@ -101,21 +104,12 @@ function checkHooksAlive() {
   for (const [rid, p] of pending) {
     if (!p.request.touch) continue; // from a hook that does not touch its file
     let mtime;
-    try { mtime = fs.statSync(path.join(REQUESTS, rid + '.json')).mtimeMs; } catch { continue; }
+    try { mtime = fs.statSync(requestFile(rid)).mtimeMs; } catch { continue; }
     if (mtime !== p.mtime) { p.mtime = mtime; p.quiet = 0; continue; }
     if (++p.quiet < QUIET_BEATS) continue;
     closeRequest(rid, `its hook stopped touching the request file for ${QUIET_BEATS} heartbeats (killed?)`);
-    const e = { ev: 'withdrawn', rid, t: Date.now(), error: 'Claude Code stopped asking' };
-    const changed = apply(e);
-    if (changed.length) {
-      appendHistory([e]);
-      for (const entry of changed) send('claude:entry', view(entry));
-    }
+    record({ ev: 'withdrawn', rid, t: Date.now(), error: 'Claude Code stopped asking' });
   }
-}
-
-function readJson(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
 }
 
 function listJson(dir) {
@@ -284,6 +278,14 @@ function apply(e) {
   return [...changed];
 }
 
+// An event the app makes itself (a job update, a hook found dead): applied, kept, shown.
+function record(e) {
+  const changed = apply(e);
+  if (!changed.length) return;
+  appendHistory([e]);
+  for (const entry of changed) send('claude:entry', view(entry));
+}
+
 // What the window shows for an entry, with its jobs filled in.
 function view(entry) {
   const { key: _k, ...rest } = entry;
@@ -319,7 +321,7 @@ function loadHistory() {
     text = text.slice(text.indexOf('\n', text.length - HISTORY_MAX / 2) + 1);
     try { fs.writeFileSync(own('history.jsonl'), text); } catch { /* kept in memory anyway */ }
   }
-  const clearedAt = opts.settings.get().claude.clearedAt || 0;
+  const clearedAt = prefs().clearedAt || 0;
   quietLog = true;
   try {
     for (const line of text.split('\n')) {
@@ -331,7 +333,7 @@ function loadHistory() {
   } finally { quietLog = false; }
   // Approvals that were still open when the app last closed: their hooks are gone by now.
   for (const entry of entries) {
-    if (entry.approval === 'waiting' && !(entry.rid && fs.existsSync(path.join(REQUESTS, entry.rid + '.json')))) entry.approval = 'withdrawn';
+    if (entry.approval === 'waiting' && !(entry.rid && fs.existsSync(requestFile(entry.rid)))) entry.approval = 'withdrawn';
   }
 }
 
@@ -342,7 +344,7 @@ function readInbox() {
   const lines = [];
   for (const name of names) {
     const file = path.join(INBOX, name);
-    const e = readJson(file);
+    const e = store.readJson(file);
     try { fs.unlinkSync(file); } catch { /* another reader got it */ }
     if (!e || typeof e !== 'object') { log(`unreadable event file ${name}, deleted`); continue; }
     e.t = Number(e.t) || Date.now();
@@ -363,14 +365,14 @@ function readRequests() {
   const now = Date.now();
   for (const rid of names) {
     if (pending.has(rid)) continue;
-    const request = readJson(path.join(REQUESTS, rid + '.json'));
+    const request = store.readJson(requestFile(rid));
     if (!request || request.rid !== rid) continue;
     request.wait = Number(request.wait) || 900;
     pending.set(rid, { request, seenAt: now, answered: null });
     changed = true;
-    const prefs = opts.settings.get().claude;
+    const { popup, notify } = prefs();
     log(`card shown: rid=${short(rid)} ${toolName(request.tool)} sid=${short(request.sid)} `
-      + `(${docked() ? 'docked' : 'own window'}, popup ${prefs.popup ? 'on' : 'off'}, notify ${prefs.notify ? 'on' : 'off'})`);
+      + `(${docked() ? 'docked' : 'own window'}, popup ${popup ? 'on' : 'off'}, notify ${notify ? 'on' : 'off'})`);
     announce(request);
   }
   for (const [rid, p] of pending) {
@@ -378,7 +380,7 @@ function readRequests() {
     if (!names.has(rid)) {
       // Answered in the terminal just as the app answered: the hook has gone, so its answer file is left over.
       let leftover = false;
-      try { fs.unlinkSync(path.join(DECISIONS, rid + '.json')); leftover = true; } catch { /* none */ }
+      try { fs.unlinkSync(decisionFile(rid)); leftover = true; } catch { /* none */ }
       const entry = byRid.get(rid);
       const known = entry && entry.approval !== 'waiting' ? entry.approval : '';
       log(`card removed: rid=${short(rid)} its hook ended` + (known ? ` (${known})` : ', its answer not reported yet')
@@ -390,7 +392,7 @@ function readRequests() {
     // The hook was killed without cleaning up: drop its request once it could no longer be waiting.
     if (now - p.seenAt > waitMs + 60000) {
       log(`card removed: rid=${short(rid)} still there ${Math.round((now - p.seenAt) / 1000)} s after it appeared`);
-      try { fs.unlinkSync(path.join(REQUESTS, rid + '.json')); } catch { /* gone already */ }
+      try { fs.unlinkSync(requestFile(rid)); } catch { /* gone already */ }
       pending.delete(rid);
       changed = true;
     }
@@ -410,7 +412,7 @@ function waitingCount() {
 }
 
 function closeRequest(rid, reason) {
-  try { fs.unlinkSync(path.join(REQUESTS, rid + '.json')); } catch { /* the hook removed it */ }
+  try { fs.unlinkSync(requestFile(rid)); } catch { /* the hook removed it */ }
   if (pending.delete(rid)) {
     log(`card removed: rid=${short(rid)} ${reason}`);
     pendingChanged();
@@ -423,7 +425,7 @@ function pendingChanged() {
   opts.onPending(n);
   if (n === 0) { const main = opts.getMainWindow(); if (main) main.flashFrame(false); }
   if (win && !win.isDestroyed()) {
-    win.setAlwaysOnTop(n > 0 ? !!opts.settings.get().claude.popup : !!opts.settings.get().claude.pinned, 'floating');
+    win.setAlwaysOnTop(!!(n > 0 ? prefs().popup : prefs().pinned), 'floating');
     if (n === 0) win.flashFrame(false);
   }
 }
@@ -451,12 +453,12 @@ function describe(request) {
 
 const shown = new Set(); // keeps Notification objects alive
 function announce(request) {
-  const prefs = opts.settings.get().claude;
-  if (prefs.popup) show({ inactive: true });
+  const { popup, notify } = prefs();
+  if (popup) show({ inactive: true });
   const host = docked() ? opts.getMainWindow() : win;
   const live = host && !host.isDestroyed();
   if (live && !host.isFocused()) host.flashFrame(true);
-  if (!prefs.notify || !Notification.isSupported()) return;
+  if (!notify || !Notification.isSupported()) return;
   if (live && host.isVisible() && host.isFocused()) return;
   const { title, body } = describe(request);
   const n = new Notification({ title, body: body || 'Waiting for your OK in Higgsfield.', icon: opts.icon });
@@ -472,13 +474,13 @@ function decide(rid, behavior, message) {
     log(`${behavior} clicked for rid=${short(rid)}, refused: no longer waiting`);
     return { ok: false, error: 'That request is no longer waiting.' };
   }
-  if (!fs.existsSync(path.join(REQUESTS, p.request.rid + '.json'))) {
+  if (!fs.existsSync(requestFile(rid))) {
     log(`${behavior} clicked for rid=${short(rid)}, refused: its hook has already stopped`);
     return { ok: false, error: 'Claude stopped waiting for it.' };
   }
   try {
-    writeAtomic(path.join(DECISIONS, p.request.rid + '.json'), {
-      rid: p.request.rid,
+    writeAtomic(decisionFile(rid), {
+      rid,
       behavior,
       message: message.slice(0, 2000),
       t: Date.now(),
@@ -519,7 +521,7 @@ function state() {
   return {
     entries: entries.map(view),
     pending: pendingList(),
-    prefs: opts.settings.get().claude,
+    prefs: prefs(),
     bridge: bridgeInfo(),
     projects: projectsById(),
   };
@@ -559,7 +561,7 @@ function create(inactive) {
 }
 
 function docked() {
-  return opts.settings.get().claude.place !== 'window' && !!opts.getMainWindow();
+  return prefs().place !== 'window' && !!opts.getMainWindow();
 }
 
 // inactive: comes up without taking the keyboard, so typing elsewhere cannot answer it.
@@ -588,12 +590,12 @@ function place(where) {
 }
 
 function setPref(key, value) {
-  if (!['approvals', 'popup', 'notify', 'pinned'].includes(key)) return opts.settings.get().claude;
-  const prefs = opts.settings.update({ claude: { [key]: !!value } }).claude;
+  if (!['approvals', 'popup', 'notify', 'pinned'].includes(key)) return prefs();
+  const updated = opts.settings.update({ claude: { [key]: !!value } }).claude;
   log(`switch ${key} turned ${value ? 'on' : 'off'}`);
   if (key === 'approvals') beat();
   pendingChanged();
-  return prefs;
+  return updated;
 }
 
 function clearHistory() {
@@ -632,10 +634,8 @@ function onJob(id, status, url) {
   if (!jobOwners.has(id)) return;
   const job = jobs.get(id);
   if (job && job.status === status && (!url || job.url === url)) return;
-  const e = { v: 1, t: Date.now(), ev: 'job', id, status, url: url || null };
   log(`job ${short(id)} ${status} (from Higgsfield's job stream)`);
-  appendHistory([e]);
-  for (const entry of apply(e)) send('claude:entry', view(entry));
+  record({ v: 1, t: Date.now(), ev: 'job', id, status, url: url || null });
 }
 
 // opts: { settings, icon, onPending(count), openUrl(url), openFolder(dir), projects() (the Projects list),
@@ -643,8 +643,8 @@ function onJob(id, status, url) {
 function init(options) {
   opts = options;
   try { ensureDirs(); } catch (err) { console.warn('Claude bridge unavailable:', err.message); log('folder unavailable: ' + err.message); }
-  const prefs = opts.settings.get().claude;
-  log(`app ${app.getVersion()} started; folder ${DIR}; approvals ${prefs.approvals ? 'on' : 'off'}, panel ${prefs.place}`);
+  const { approvals, place: where } = prefs();
+  log(`app ${app.getVersion()} started; folder ${DIR}; approvals ${approvals ? 'on' : 'off'}, panel ${where}`);
   loadHistory();
   registerIpc();
   beat();

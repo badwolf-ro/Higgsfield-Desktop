@@ -69,11 +69,11 @@
     jobs_wait: 'Wait for jobs',
   };
 
-  function toolLabel(tool) {
+  // "Generate video", and " ×3" for a batch of three.
+  function toolLabel(tool, count) {
     const name = String(tool || '').split('__').pop();
-    if (LABELS[name]) return LABELS[name];
     const t = name.replace(/_/g, ' ');
-    return t.charAt(0).toUpperCase() + t.slice(1);
+    return (LABELS[name] || t.charAt(0).toUpperCase() + t.slice(1)) + (count > 1 ? ` ×${count}` : '');
   }
 
   function isGeneration(entry) {
@@ -255,20 +255,25 @@
       return ul;
     }
 
-    function facts(params, { project = true } = {}) {
+    // [label, value] rows; an empty text value shows as a muted dash.
+    function factList(rows) {
       const dl = el('dl', 'hfc-facts');
-      const row = (label, value) => {
-        dl.append(el('dt', null, label));
+      for (const [label, value] of rows) {
         const dd = el('dd');
         dd.append(typeof value === 'string' ? el('span', value ? '' : 'hfc-muted', value || '—') : value);
-        dl.append(dd);
-      };
-      if (project) row('Project', projectChip(params.folder_id));
-      row('Model', modelLabel(params.model));
-      row('Resolution', params.resolution ? String(params.resolution) : '');
-      row('Aspect ratio', params.aspect_ratio ? String(params.aspect_ratio) : '');
-      row('References', referenceList(params));
+        dl.append(el('dt', null, label), dd);
+      }
       return dl;
+    }
+
+    function facts(params, { project = true } = {}) {
+      return factList([
+        ...(project ? [['Project', projectChip(params.folder_id)]] : []),
+        ['Model', modelLabel(params.model)],
+        ['Resolution', params.resolution ? String(params.resolution) : ''],
+        ['Aspect ratio', params.aspect_ratio ? String(params.aspect_ratio) : ''],
+        ['References', referenceList(params)],
+      ]);
     }
 
     function summaryFacts(reqs) {
@@ -278,14 +283,7 @@
         box.append(facts(reqs[0].params));
         return box;
       }
-      if (folders.size === 1) {
-        const dl = el('dl', 'hfc-facts');
-        dl.append(el('dt', null, 'Project'));
-        const dd = el('dd');
-        dd.append(projectChip(reqs[0].params.folder_id));
-        dl.append(dd);
-        box.append(dl);
-      }
+      if (folders.size === 1) box.append(factList([['Project', projectChip(reqs[0].params.folder_id)]]));
       reqs.forEach((r, i) => {
         const block = el('div', 'hfc-gen');
         block.append(el('div', 'hfc-gen-index', `Request ${i + 1} of ${reqs.length}`), facts(r.params, { project: folders.size > 1 }));
@@ -351,10 +349,11 @@
 
       const ch = el('header', 'hfc-card-head');
       const name = el('div', 'hfc-card-title');
-      name.append(el('span', 'hfc-ask-dot'), el('strong', null, toolLabel(p.tool) + (reqs.length > 1 ? ` ×${reqs.length}` : '')));
+      name.append(el('span', 'hfc-ask-dot'), el('strong', null, toolLabel(p.tool, reqs.length)));
       const meta = el('div', 'hfc-card-meta');
-      if (lastPart(p.cwd)) {
-        const where = el('span', 'hfc-where', lastPart(p.cwd));
+      const folder = lastPart(p.cwd);
+      if (folder) {
+        const where = el('span', 'hfc-where', folder);
         where.title = 'Claude Code session in ' + p.cwd;
         meta.append(where);
       }
@@ -376,12 +375,13 @@
         note.value = notes.get(p.rid) || '';
         note.addEventListener('input', () => notes.set(p.rid, note.value));
         const error = el('span', 'hfc-error');
+        const setDisabled = value => foot.querySelectorAll('button').forEach(b => { b.disabled = value; });
         const answer = async behavior => {
-          foot.querySelectorAll('button').forEach(b => { b.disabled = true; });
+          setDisabled(true);
           const result = await api.decide(p.rid, behavior, behavior === 'deny' ? note.value : '');
           if (!result.ok) {
             error.textContent = result.error;
-            foot.querySelectorAll('button').forEach(b => { b.disabled = false; });
+            setDisabled(false);
           } else {
             notes.delete(p.rid);
           }
@@ -443,8 +443,7 @@
     }
 
     // "Seedance 2.5 · 480p · 16:9 · 2 references" for a generation; the scalar inputs otherwise.
-    function shortLine(entry, reqs) {
-      const p = (reqs[0] && reqs[0].params) || {};
+    function shortLine(entry, p) {
       if (p.model || p.prompt) {
         const refs = referencesOf(p).length;
         return [modelLabel(p.model), p.resolution, p.aspect_ratio, refs ? `${refs} reference${refs > 1 ? 's' : ''}` : '']
@@ -463,11 +462,11 @@
       const line = el('div', 'hfc-row-line');
       const time = el('span', 'hfc-time', clock(entry.t));
       time.title = new Date(entry.t).toLocaleString() + (entry.cwd ? '\nClaude Code in ' + entry.cwd : '');
-      line.append(time, el('span', 'hfc-tool', toolLabel(entry.tool) + (reqs.length > 1 ? ` ×${reqs.length}` : '')), statusChips(entry));
+      line.append(time, el('span', 'hfc-tool', toolLabel(entry.tool, reqs.length)), statusChips(entry));
       if (first.folder_id) line.append(projectChip(first.folder_id));
       li.append(line);
 
-      const text = shortLine(entry, reqs);
+      const text = shortLine(entry, first);
       if (text) li.append(el('div', 'hfc-row-sub', text));
       if (entry.decision && entry.decision.message) li.append(el('div', 'hfc-row-note', 'Note: ' + entry.decision.message));
       const jobs = jobRow(entry.jobs);

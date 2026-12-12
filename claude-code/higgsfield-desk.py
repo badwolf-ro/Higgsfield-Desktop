@@ -253,8 +253,7 @@ def common(data):
     }
 
 
-def ask(base, data):
-    info = common(data)
+def ask(base, data, info):
     tool_input = data.get("tool_input") or {}
     rid = uuid.uuid4().hex
     LOG["ctx"] += f" rid={rid[:8]}"
@@ -294,6 +293,11 @@ def ask(base, data):
         emit(base, {"ev": ev, "rid": rid, **info, **(extra or {})})
         clear()
 
+    # The app will not answer: the terminal's question decides, and a watcher reports its answer.
+    def to_terminal(ev, extra=None):
+        finish(ev, extra)
+        watch_terminal(base, rid, answer, WATCH_TERMINAL)
+
     # Claude Code stops the hook: No in the terminal (the transcript then holds the rejection),
     # Esc, or the session ended. The card leaves the app at once; the watcher reports which it was.
     def stopped(sig, _frame):
@@ -327,8 +331,7 @@ def ask(base, data):
             behavior = decision.get("behavior")
             if decision.get("rid") != rid or behavior not in ("allow", "deny"):
                 log(f"unreadable answer file from the app: {decision!r}; left to the terminal")
-                finish("withdrawn", {"error": "unreadable decision"})
-                watch_terminal(base, rid, answer, WATCH_TERMINAL)
+                to_terminal("withdrawn", {"error": "unreadable decision"})
                 return None
             message = str(decision.get("message") or "").strip()
             finish("decided", {"behavior": behavior, "message": message})
@@ -359,13 +362,11 @@ def ask(base, data):
             if time.time() - last_change > STALL_SECONDS or beat.get("approvals") is False:
                 log("approvals were turned off in the app" if beat.get("approvals") is False
                     else f"the app's heartbeat stopped for {time.time() - last_change:.0f} s")
-                finish("withdrawn", {"error": "the app stopped answering; asked in the terminal"})
-                watch_terminal(base, rid, answer, WATCH_TERMINAL)
+                to_terminal("withdrawn", {"error": "the app stopped answering; asked in the terminal"})
                 return None
         time.sleep(POLL_SECONDS)
-    finish("expired")
     log(f"no answer from the app in {WAIT_SECONDS} s; left to the terminal")
-    watch_terminal(base, rid, answer, WATCH_TERMINAL)
+    to_terminal("expired")
     return None
 
 
@@ -380,9 +381,11 @@ def main():
     LOG["file"] = os.path.join(base, "logs", "hook.log")
     event = data.get("hook_event_name")
     tool = str(data.get("tool_name")).split("__")[-1]
-    LOG["ctx"] = f"{event} {tool} sid={str(data.get('session_id'))[:8]} key={common(data)['key'][:8]}"
+    info = common(data)
+    LOG["ctx"] = f"{event} {tool} sid={str(data.get('session_id'))[:8]} key={info['key'][:8]}"
+    call = {"id": data.get("tool_use_id"), **info, "input": data.get("tool_input") or {}}
     if event == "PermissionRequest":
-        out = ask(base, data)
+        out = ask(base, data, info)
         if out:
             print(json.dumps(out))
             log(f"printed the decision: {out['hookSpecificOutput']['decision']['behavior']}")
@@ -390,15 +393,11 @@ def main():
             log("printed nothing: the terminal's question decides")
     elif event == "PostToolUse":
         log(f"the call ran ({data.get('duration_ms')} ms); result sent to the app")
-        emit(base, {"ev": "done", "id": data.get("tool_use_id"), **common(data),
-                    "input": data.get("tool_input") or {},
-                    "resp": response_text(data.get("tool_response")),
+        emit(base, {"ev": "done", **call, "resp": response_text(data.get("tool_response")),
                     "ms": data.get("duration_ms")})
     elif event == "PostToolUseFailure":
         log(f"the call failed: {str(data.get('error') or '')[:200]}")
-        emit(base, {"ev": "failed", "id": data.get("tool_use_id"), **common(data),
-                    "input": data.get("tool_input") or {},
-                    "error": str(data.get("error") or "")[:MAX_RESPONSE],
+        emit(base, {"ev": "failed", **call, "error": str(data.get("error") or "")[:MAX_RESPONSE],
                     "interrupted": bool(data.get("is_interrupt"))})
 
 
