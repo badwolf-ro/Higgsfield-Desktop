@@ -77,7 +77,7 @@
   }
 
   function isGeneration(entry) {
-    return !!entry.approval || /^(generate_|upscale_|gpu_)/.test(entry.tool || '');
+    return !!entry.approval || /^(generate_|upscale_|gpu_)/.test(entry.tool);
   }
 
   // The generations in a call's input: one for generate_*, one per request for a batch.
@@ -143,7 +143,7 @@
     }
   }
 
-  function mount(root, api, options = {}) {
+  function mount(root, api, options) {
     const docked = !!options.docked;
     const entries = new Map(); // uid -> entry
     const expanded = new Set();
@@ -183,7 +183,7 @@
       const input = el('input');
       input.type = 'checkbox';
       input.addEventListener('change', async () => {
-        prefs = (await api.setPref(key, input.checked)) || prefs;
+        prefs = await api.setPref(key, input.checked);
         renderPrefs();
       });
       inputs[key] = input;
@@ -222,7 +222,7 @@
       const p = projectFor(folderId);
       if (!p) return el('span', 'hfc-muted', 'none (no folder)');
       const chip = el(p.url ? 'button' : 'span', 'hfc-project' + (p.unknown ? ' hfc-unknown' : ''));
-      if (window.HFBadge && !p.unknown) {
+      if (!p.unknown) {
         const { text, bg, fg } = window.HFBadge.badge(p);
         const badge = el('i', 'hfc-badge', text);
         badge.style.background = bg;
@@ -339,7 +339,7 @@
         const note = pendingBox.querySelector(`textarea[data-rid="${focusedRid}"]`);
         if (note) { note.focus(); note.setSelectionRange(note.value.length, note.value.length); }
       }
-      if (options.onWaiting) options.onWaiting(pending.filter(p => !p.answered).length);
+      options.onWaiting(pending.filter(p => !p.answered).length);
     }
 
     function pendingCard(p) {
@@ -377,8 +377,8 @@
         const answer = async behavior => {
           foot.querySelectorAll('button').forEach(b => { b.disabled = true; });
           const result = await api.decide(p.rid, behavior, behavior === 'deny' ? note.value : '');
-          if (!result || !result.ok) {
-            error.textContent = (result && result.error) || 'Could not answer.';
+          if (!result.ok) {
+            error.textContent = result.error;
             foot.querySelectorAll('button').forEach(b => { b.disabled = false; });
           } else {
             notes.delete(p.rid);
@@ -468,7 +468,7 @@
       const text = shortLine(entry, reqs);
       if (text) li.append(el('div', 'hfc-row-sub', text));
       if (entry.decision && entry.decision.message) li.append(el('div', 'hfc-row-note', 'Note: ' + entry.decision.message));
-      const jobs = jobRow(entry.jobs || []);
+      const jobs = jobRow(entry.jobs);
       if (jobs) li.append(jobs);
       if (entry.error && entry.result === 'failed') li.append(el('div', 'hfc-row-error', entry.error.slice(0, 300)));
 
@@ -483,7 +483,7 @@
 
     function details(entry, reqs) {
       const box = el('div', 'hfc-details');
-      const generation = reqs.some(r => r.params && (r.params.model || r.params.prompt));
+      const generation = reqs.some(r => r.params.model || r.params.prompt);
       if (generation) {
         box.append(summaryFacts(reqs), promptBox(entry.uid, entry.input, reqs));
       }
@@ -554,11 +554,8 @@
 
     function applyState(s) {
       entries.clear();
-      for (const e of s.entries || []) entries.set(e.uid, e);
-      pending = s.pending || [];
-      prefs = s.prefs || {};
-      bridge = s.bridge || {};
-      projects = s.projects || {};
+      for (const e of s.entries) entries.set(e.uid, e);
+      ({ pending, prefs, bridge, projects } = s);
       renderPrefs();
       renderPending();
       renderList();
@@ -567,18 +564,18 @@
 
     disposers.push(
       api.onEntry(upsert),
-      api.onPending(listValue => { pending = listValue || []; renderPending(); tick(); }),
-      api.onBridge(b => { bridge = b || {}; renderBridge(); }),
-      api.onProjects(p => { projects = p || {}; renderPending(); renderList(); }),
-      api.onReset(s => { expanded.clear(); applyState(s || {}); }),
+      api.onPending(value => { pending = value; renderPending(); tick(); }),
+      api.onBridge(value => { bridge = value; renderBridge(); }),
+      api.onProjects(value => { projects = value; renderPending(); renderList(); }),
+      api.onReset(s => { expanded.clear(); applyState(s); }),
     );
     const timer = setInterval(tick, 1000);
     disposers.push(() => clearInterval(timer));
     renderPlace();
-    api.getState().then(s => applyState(s || {}));
+    api.getState().then(applyState);
 
     return {
-      dispose() { for (const d of disposers) if (typeof d === 'function') d(); root.replaceChildren(); },
+      dispose() { for (const d of disposers) d(); root.replaceChildren(); },
     };
   }
 

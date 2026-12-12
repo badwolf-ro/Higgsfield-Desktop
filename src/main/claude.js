@@ -58,7 +58,7 @@ function log(message) {
 }
 const short = id => String(id || '').slice(0, 8);
 function describeEvent(e) {
-  const bits = [e.ev, toolName(e.tool || ''), e.rid && 'rid=' + short(e.rid), e.key && 'key=' + short(e.key),
+  const bits = [e.ev, toolName(e.tool), e.rid && 'rid=' + short(e.rid), e.key && 'key=' + short(e.key),
     e.sid && 'sid=' + short(e.sid), e.via && 'via=' + e.via, e.by && 'by=' + e.by, e.behavior,
     e.error && 'error: ' + String(e.error).slice(0, 160)];
   return bits.filter(Boolean).join(' ');
