@@ -32,6 +32,7 @@ html, body {
 }
 
 button, input { font: inherit; color: inherit; }
+svg { fill: none; }
 
 :focus { outline: none; }
 :focus-visible {
@@ -102,7 +103,6 @@ button, input { font: inherit; color: inherit; }
   flex: 0 0 18px;
   width: 18px;
   height: 18px;
-  fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
   stroke-linecap: round;
@@ -158,7 +158,9 @@ body.ready .content { opacity: 1; }
   padding: 14px 18px;
   min-height: 64px;
 }
-.row + .row { border-top: 1px solid var(--line); }
+.row + .row,
+.pj-row + .pj-row,
+.ws-row + .ws-row { border-top: 1px solid var(--line); }
 label.row { cursor: pointer; }
 label.row:hover { background: rgba(255, 255, 255, 0.015); }
 
@@ -279,7 +281,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
 .icon-btn svg {
   width: 17px;
   height: 17px;
-  fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
   stroke-linecap: round;
@@ -288,14 +289,15 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); }
 
 .page-header + .section-label { margin-top: 4px; }
-.section-label {
-  margin: 26px 4px 8px;
+.section-label,
+.hk-group-title {
   color: var(--muted);
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.section-label { margin: 26px 4px 8px; }
 
 .invisible { visibility: hidden; }
 
@@ -319,25 +321,22 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   overflow-wrap: anywhere;
   user-select: text;
 }
-.folder-path svg {
-  flex: 0 0 16px;
-  width: 16px;
-  height: 16px;
-  fill: none;
+.folder-path svg,
+.pj-line > svg {
   stroke: var(--muted);
   stroke-width: 1.7;
   stroke-linejoin: round;
 }
+.folder-path svg { flex: 0 0 16px; width: 16px; height: 16px; }
 .folder-actions { display: flex; gap: 8px; }
 
-.pj-list:empty { display: none; }
+.pj-list:empty,
+.ws-list:empty { display: none; }
 
 .pj-row {
   padding: 12px 14px 12px 16px;
   scroll-margin: 16px 0;
 }
-.pj-row + .pj-row { border-top: 1px solid var(--line); }
-.pj-row.flash { animation: ws-flash 1.6s ease-out; }
 
 .pj-head {
   display: flex;
@@ -373,7 +372,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
 .pj-pin svg {
   width: 14px;
   height: 14px;
-  fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
   stroke-linecap: round;
@@ -408,15 +406,7 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   background: var(--bg);
   font-size: 12.5px;
 }
-.pj-line > svg {
-  flex: 0 0 15px;
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 1.7;
-  stroke-linejoin: round;
-}
+.pj-line > svg { flex: 0 0 15px; width: 15px; height: 15px; }
 .pj-path {
   flex: 1;
   min-width: 0;
@@ -434,8 +424,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   gap: 4px;
 }
 
-.ws-list:empty { display: none; }
-
 .ws-row {
   display: flex;
   align-items: center;
@@ -444,9 +432,9 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   padding: 10px 10px 10px 16px;
   scroll-margin: 16px 0;
 }
-.ws-row + .ws-row { border-top: 1px solid var(--line); }
-.ws-row.flash { animation: ws-flash 1.6s ease-out; }
-@keyframes ws-flash {
+.pj-row.flash,
+.ws-row.flash { animation: row-flash 1.6s ease-out; }
+@keyframes row-flash {
   0%, 30% { background: rgba(209, 254, 23, 0.06); }
 }
 
@@ -538,7 +526,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   width: 22px;
   height: 22px;
   margin-top: 1px;
-  fill: none;
   stroke: var(--faint);
   stroke-width: 1.6;
 }
@@ -568,7 +555,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   left: 11px;
   width: 16px;
   height: 16px;
-  fill: none;
   stroke: var(--muted);
   stroke-width: 1.8;
   stroke-linecap: round;
@@ -599,15 +585,7 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   gap: 10px;
   padding: 0 4px 8px;
 }
-.hk-group-title {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
+.hk-group-title { margin: 0; white-space: nowrap; }
 .hk-group-note {
   margin: 0;
   color: var(--faint);
@@ -653,7 +631,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
 .badge svg {
   width: 12px;
   height: 12px;
-  fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
 }

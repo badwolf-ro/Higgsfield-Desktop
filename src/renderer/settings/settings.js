@@ -45,6 +45,12 @@
     return node;
   }
 
+  function button(className, text) {
+    const btn = el('button', className, text);
+    btn.type = 'button';
+    return btn;
+  }
+
   function svg(markup) {
     const wrap = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     wrap.setAttribute('viewBox', '0 0 24 24');
@@ -217,12 +223,10 @@
     const keys = el('div', 'hk-keys');
     keys.addEventListener('click', () => startRecording(action.id));
 
-    const reset = el('button', 'btn btn-ghost btn-sm hk-reset', 'Reset');
-    reset.type = 'button';
+    const reset = button('btn btn-ghost btn-sm hk-reset', 'Reset');
     reset.addEventListener('click', () => resetRow(action.id));
 
-    const change = el('button', 'btn btn-sm hk-change', 'Change');
-    change.type = 'button';
+    const change = button('btn btn-sm hk-change', 'Change');
     change.addEventListener('click', () => {
       if (recording && recording.id === action.id) finishRecording();
       else startRecording(action.id);
@@ -290,14 +294,6 @@
     applySearch();
   }
 
-  function flashSaved(id) {
-    const r = rows.get(id);
-    r.row.classList.remove('saved');
-    void r.row.offsetWidth; // restart the animation
-    r.row.classList.add('saved');
-    setTimeout(() => r.row.classList.remove('saved'), 1600);
-  }
-
   function heldModifiers(e) {
     return MODIFIER_LABELS.filter(([prop]) => e[prop]).map(([, label]) => label);
   }
@@ -340,19 +336,13 @@
     const { id } = recording;
     const r = rows.get(id);
     recording.busy = true;
-    let res;
-    try {
-      res = await api.setHotkey(id, accel);
-    } catch (err) {
-      console.error(err);
-      res = { ok: false, error: 'Could not save this shortcut.' };
-    }
+    const res = await callApi(() => api.setHotkey(id, accel), 'Could not save this shortcut.');
     const stillHere = recording && recording.id === id;
     if (res.ok) {
       r.errorText = '';
       if (stillHere) finishRecording();
       apply(res.settings);
-      flashSaved(id);
+      flash(r.row, 'saved');
       announce(accel ? `${r.action.title}: ${Keys.display(accel)}` : `${r.action.title}: no shortcut`);
       return;
     }
@@ -397,17 +387,11 @@
   async function resetRow(id) {
     if (recording) finishRecording();
     const r = rows.get(id);
-    let res;
-    try {
-      res = await api.setHotkey(id, defaultOf(id));
-    } catch (err) {
-      console.error(err);
-      res = { ok: false, error: 'Could not reset this shortcut.' };
-    }
+    const res = await callApi(() => api.setHotkey(id, defaultOf(id)), 'Could not reset this shortcut.');
     if (res.ok) {
       r.errorText = '';
       apply(res.settings);
-      flashSaved(id);
+      flash(r.row, 'saved');
     } else {
       r.errorText = res.error;
       renderRow(id);
@@ -501,8 +485,7 @@
   };
 
   function iconButton(className, label, icon) {
-    const btn = el('button', 'icon-btn ' + className);
-    btn.type = 'button';
+    const btn = button('icon-btn ' + className);
     btn.title = label;
     btn.append(svg(icon));
     return btn;
@@ -539,13 +522,25 @@
   }
 
   // Never rejects: a failure comes back as { ok: false, error }.
-  async function callApi(call) {
+  async function callApi(call, failed = 'Something went wrong. Try again.') {
     try {
       return await call();
     } catch (err) {
       console.error(err);
-      return { ok: false, error: 'Something went wrong. Try again.' };
+      return { ok: false, error: failed };
     }
+  }
+
+  // Runs an op for one row and shows a failure on that row, or announces it when the row is gone.
+  // Main sends the current list back even when an op fails, so apply it either way.
+  async function listOp(rowMap, id, call, field, applyList) {
+    setRowError(rowMap.get(id), '');
+    const res = await callApi(call);
+    if (res[field]) applyList(res[field]);
+    if (res.ok) return true;
+    if (rowMap.get(id)) setRowError(rowMap.get(id), res.error);
+    else announce(res.error);
+    return false;
   }
 
   function setRowError(r, message) {
@@ -559,11 +554,11 @@
     }
   }
 
-  function flashRow(r) {
-    r.row.classList.remove('flash');
-    void r.row.offsetWidth; // restart the animation
-    r.row.classList.add('flash');
-    setTimeout(() => r.row.classList.remove('flash'), 1600);
+  function flash(node, className) {
+    node.classList.remove(className);
+    void node.offsetWidth; // restart the animation
+    node.classList.add(className);
+    setTimeout(() => node.classList.remove(className), 1600);
   }
 
   // Puts the rows for `ids` into `list` in that order, reusing existing rows so an open
@@ -583,8 +578,7 @@
   }
 
   function nameParts() {
-    const nameBtn = el('button', 'item-name');
-    nameBtn.type = 'button';
+    const nameBtn = button('item-name');
     nameBtn.title = 'Rename (F2)';
     const editor = el('input', 'item-editor');
     editor.type = 'text';
@@ -632,7 +626,7 @@
       r.saving = false;
       if (ok) {
         end(id, { focusAfter });
-        flashRow(r);
+        flash(r.row, 'flash');
         announce(`Renamed to ${name}.`);
       } else if (!fromBlur && r.editing) {
         r.editor.focus();
@@ -678,15 +672,8 @@
     emptyMessage: 'Give the folder a name.',
   });
 
-  // Main sends the current list back even when an op fails, so apply it either way.
-  async function pjOp(key, op, extra) {
-    setRowError(pjRows.get(key), '');
-    const res = await callApi(() => api.project(op, { key, ...extra }));
-    if (res.projects) applyProjects(res.projects);
-    if (res.ok) return true;
-    if (pjRows.get(key)) setRowError(pjRows.get(key), res.error);
-    else announce(res.error);
-    return false;
+  function pjOp(key, op, extra) {
+    return listOp(pjRows, key, () => api.project(op, { key, ...extra }), 'projects', applyProjects);
   }
 
   function buildPjRow(key) {
@@ -701,12 +688,10 @@
     const { nameBtn, editor } = nameParts();
     nameBtn.title = 'Rename the folder (F2)';
     title.append(nameBtn, editor);
-    const pin = el('button', 'btn btn-sm pj-pin');
-    pin.type = 'button';
+    const pin = button('btn btn-sm pj-pin');
     const pinLabel = el('span');
     pin.append(svg(ICONS.pin), pinLabel);
-    const open = el('button', 'btn btn-sm pj-open', 'Open in Cinema Studio');
-    open.type = 'button';
+    const open = button('btn btn-sm pj-open', 'Open in Cinema Studio');
     head.append(icon, title, pin, open);
 
     const body = el('div', 'pj-body');
@@ -714,20 +699,16 @@
     const meta = el('div', 'pj-meta');
     const used = el('span', 'pj-used');
     const owner = el('span', 'pj-owner');
-    const forget = el('button', 'btn btn-xs btn-ghost pj-forget', 'Forget');
-    forget.type = 'button';
+    const forget = button('btn btn-xs btn-ghost pj-forget', 'Forget');
     meta.append(used, owner, forget);
 
     const folderLine = el('div', 'pj-line');
     const folderPath = el('span', 'pj-path');
     const actions = el('span', 'pj-actions');
-    const change = el('button', 'btn btn-xs pj-change', 'Change…');
-    change.type = 'button';
-    const reset = el('button', 'btn btn-xs btn-ghost pj-reset-folder', 'Reset');
-    reset.type = 'button';
+    const change = button('btn btn-xs pj-change', 'Change…');
+    const reset = button('btn btn-xs btn-ghost pj-reset-folder', 'Reset');
     reset.title = 'Use the folder named after the project again';
-    const openFolder = el('button', 'btn btn-xs pj-open-folder', Keys.IS_MAC ? 'Show in Finder' : 'Open folder');
-    openFolder.type = 'button';
+    const openFolder = button('btn btn-xs pj-open-folder', Keys.IS_MAC ? 'Show in Finder' : 'Open folder');
     actions.append(change, reset, openFolder);
     folderLine.append(svg(ICONS.folder), folderPath, actions);
 
@@ -850,14 +831,8 @@
     emptyMessage: 'Give the workspace a name.',
   });
 
-  // Main sends the current list back even when an op fails, so apply it either way.
-  async function wsOp(id, op, extra) {
-    setRowError(wsRows.get(id), '');
-    const res = await callApi(() => api.workspace(op, { id, ...extra }));
-    if (res.workspaces) applyWorkspaces(res.workspaces);
-    if (res.ok) return true;
-    setRowError(wsRows.get(id), res.error);
-    return false;
+  function wsOp(id, op, extra) {
+    return listOp(wsRows, id, () => api.workspace(op, { id, ...extra }), 'workspaces', applyWorkspaces);
   }
 
   function buildWsRow(id) {
@@ -878,8 +853,7 @@
     const error = el('div', 'item-error ws-error');
     main.append(line, meta, error);
 
-    const load = el('button', 'btn btn-sm ws-load', 'Load');
-    load.type = 'button';
+    const load = button('btn btn-sm ws-load', 'Load');
 
     const tools = el('div', 'ws-tools');
     const rename = iconButton('ws-rename', 'Rename', ICONS.rename);
@@ -894,7 +868,7 @@
     load.addEventListener('click', async () => {
       const name = wsItem(id).name;
       if (await wsOp(id, 'load')) {
-        flashRow(r);
+        flash(r.row, 'flash');
         announce(`Loaded ${name}.`);
       }
     });
