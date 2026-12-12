@@ -62,8 +62,6 @@ button, input { font: inherit; color: inherit; }
   height: 100%;
 }
 
-/* ---- sidebar ---- */
-
 .sidebar {
   flex: 0 0 196px;
   display: flex;
@@ -119,8 +117,6 @@ button, input { font: inherit; color: inherit; }
   color: var(--faint);
   font-size: 12px;
 }
-
-/* ---- content ---- */
 
 .content {
   flex: 1;
@@ -182,8 +178,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   gap: 12px;
 }
 
-/* ---- switch ---- */
-
 .switch {
   appearance: none;
   flex: 0 0 auto;
@@ -212,8 +206,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
 .switch:checked { background: var(--accent); border-color: var(--accent); }
 .switch:checked::before { transform: translateX(16px); background: var(--on-accent); }
 .switch:focus-visible { outline-offset: 3px; }
-
-/* ---- buttons ---- */
 
 .btn {
   display: inline-flex;
@@ -295,7 +287,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); }
 
-
 .page-header + .section-label { margin-top: 4px; }
 .section-label {
   margin: 26px 4px 8px;
@@ -307,8 +298,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
 }
 
 .invisible { visibility: hidden; }
-
-/* ---- downloads folder ---- */
 
 .folder {
   display: flex;
@@ -340,8 +329,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   stroke-linejoin: round;
 }
 .folder-actions { display: flex; gap: 8px; }
-
-/* ---- Cinema Studio projects (Projects page) ---- */
 
 .pj-list:empty { display: none; }
 
@@ -446,8 +433,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   align-items: center;
   gap: 4px;
 }
-
-/* ---- workspaces ---- */
 
 .ws-list:empty { display: none; }
 
@@ -559,8 +544,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
 }
 .empty-note p { margin: 0; }
 .empty-note strong { color: var(--text); font-weight: 600; }
-
-/* ---- hotkeys ---- */
 
 .hk-toolbar {
   position: sticky;
@@ -705,8 +688,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
 .hk-change { min-width: 72px; }
 .hk-buttons .btn { scroll-margin: 80px 0 24px; }
 
-/* keycaps */
-
 .keycaps {
   display: inline-flex;
   align-items: center;
@@ -757,8 +738,6 @@ label.row:hover { background: rgba(255, 255, 255, 0.015); }
   color: var(--faint);
   font-size: 12px;
 }
-
-/* recording */
 
 .hk-list.is-recording .hk-row:not(.recording) { opacity: 0.4; }
 body.recording .hk-toolbar > * { opacity: 0.45; transition: opacity 0.15s; }
@@ -842,8 +821,6 @@ body.recording .hk-toolbar > * { opacity: 0.45; transition: opacity 0.15s; }
   color: var(--muted);
   text-align: center;
 }
-
-/* ---- dialog ---- */
 
 .dialog {
   width: 380px;

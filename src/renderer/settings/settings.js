@@ -74,7 +74,6 @@
     announceTimer = setTimeout(() => { live.textContent = text; }, 30);
   }
 
-  // One in-page confirm for the whole window; resolves true when the user confirms.
   function confirmDialog({ title, message, ok, tone = 'primary' }) {
     const dialog = $('#confirm-dialog');
     $('#confirm-title').textContent = title;
@@ -88,8 +87,6 @@
       dialog.showModal();
     });
   }
-
-  // ---- sections ----
 
   function showSection(name) {
     if (!SECTIONS.includes(name)) name = 'general';
@@ -128,8 +125,6 @@
     });
   }
 
-  // ---- general / downloads / notifications ----
-
   function initToggles() {
     for (const input of $$('input[data-setting]')) {
       input.addEventListener('change', async () => {
@@ -155,8 +150,6 @@
     $('#folder-path').textContent = folder;
     $('#folder-path').title = folder;
   }
-
-  // ---- hotkeys ----
 
   function bindingOf(id) {
     return Keys.normalize(settings.hotkeys[id] || '');
@@ -496,7 +489,6 @@
       if (recording && !rows.get(recording.id).row.contains(e.target)) finishRecording();
     }, true);
 
-    // Ctrl+F (⌘F on macOS) or / jumps to the search box on the Hotkeys page.
     document.addEventListener('keydown', e => {
       if (recording || currentSection() !== 'hotkeys') return;
       const typing = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox';
@@ -507,8 +499,6 @@
       search.select();
     });
   }
-
-  // ---- shared by the lists (Cinema Studio projects, workspaces) ----
 
   const ICONS = {
     rename: [['path', { d: 'M5 19h3.5L18.2 9.3a2.1 2.1 0 0 0-3-3L5.5 16v3z' }], ['path', { d: 'M13.5 8l3 3' }]],
@@ -530,7 +520,6 @@
     return Number.isFinite(t) ? t : null;
   }
 
-  // "just now", "5 min ago", "yesterday", "Sep 16"
   function relativeTime(when) {
     const t = timeValue(when);
     if (t === null) return '';
@@ -562,7 +551,7 @@
     return String(name || '').replace(/\s+/g, ' ').trim();
   }
 
-  // Always resolves to a result; a failure without a message gets a generic one.
+  // Never rejects; a failure without a message gets a generic one.
   async function callApi(call) {
     let res = null;
     try {
@@ -692,10 +681,6 @@
 
     return { wire };
   }
-
-  // ---- Cinema Studio projects (Projects page) ----
-  // The main process finds them from tab URLs. Here the user can pin one to the toolbar, rename the folder,
-  // move it, or forget one.
 
   let projects = []; // most recently used first
   const pjRows = new Map(); // project key -> row elements + { editing, saving, errorText }
@@ -877,9 +862,6 @@
     applyProjects(initial);
   }
 
-  // ---- workspaces ----
-  // Saved from the toolbar or the Workspaces menu; here they can be loaded, renamed or deleted.
-
   let workspaces = []; // [{ id, name, tabCount, savedAt }] in the order they were saved
   const wsRows = new Map(); // workspace id -> row elements + { editing, saving, errorText }
 
@@ -895,7 +877,7 @@
     emptyMessage: 'Give the workspace a name.',
   });
 
-  // Runs an op for one row; a failure is shown on that row. Main sends the list back either way.
+  // Main sends the current list back even when an op fails, so apply it either way.
   async function wsOp(id, op, args) {
     setRowError(wsRows.get(id), '');
     const res = await callApi(() => api.workspace(op, args));
@@ -1012,8 +994,6 @@
     api.onWorkspacesChanged(applyWorkspaces);
     applyWorkspaces(initial);
   }
-
-  // ---- state ----
 
   function apply(next) {
     if (!next) return;
