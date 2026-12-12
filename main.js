@@ -166,7 +166,7 @@ function showActiveProject() {
 
 // What the toolbar's Projects menu and pinned project buttons show, most recently used first.
 function menuProjects() {
-  return projects.list().map(({ key, name, url, owner, shared, color, pinned }) => ({ key, name, url, owner, shared, color, pinned }));
+  return projects.list().map(({ key, id, name, url, owner, shared, color, pinned }) => ({ key, id, name, url, owner, shared, color, pinned }));
 }
 
 function trackTab(contents, url) {
