@@ -291,10 +291,9 @@
       return this.canForward;
     }
 
-    load(url) {
-      if (!isSite(url)) return;
-      if (this.ready) this.webview.loadURL(url).catch(() => {});
-      else this.webview.setAttribute('src', url);
+    home() {
+      if (this.ready) this.webview.loadURL(HOME).catch(() => {});
+      else this.webview.setAttribute('src', HOME);
     }
 
     back() { if (this.canGoBack()) this.webview.goBack(); }
@@ -324,8 +323,7 @@
 
   // The view from ../claude/ui.js, docked among the tabs. It can also pop out into its own window.
   class ClaudePanel {
-    constructor(id) {
-      this.id = id;
+    constructor() {
       this.element = el('div', 'hf-claude-panel');
       this.view = null;
     }
@@ -353,7 +351,7 @@
     }
     if (!panel) {
       const reference = api.activeGroup;
-      panel = api.addPanel({
+      api.addPanel({
         id: CLAUDE_PANEL,
         component: CLAUDE_PANEL,
         tabComponent: 'web',
@@ -435,8 +433,6 @@
       const panel = this.group.activePanel;
       return panel ? pages.get(panel.id) : undefined;
     }
-
-    refresh() {}
 
     dispose() {
       headerParts.delete(this);
@@ -544,7 +540,6 @@
     }
 
     init() {}
-    dispose() {}
   }
 
   // ---------- tabs ----------
@@ -780,7 +775,7 @@
     pinned.setAttribute('aria-label', 'Pinned projects');
 
     bar.append(quick, quickMore, projectButton, pinned, el('div', 'hf-toolbar-spacer'), status, claudeButton, wsButton, lockButton);
-    Object.assign(chrome, { bar, quickBox: quick, pinnedBox: pinned, projectButton, projectName, activity, lastFile, claudeButton, claudeCount, wsButton, lockButton });
+    Object.assign(chrome, { bar, quickBox: quick, pinnedBox: pinned, projectButton, projectName, activity, lastFile, claudeButton, claudeCount, lockButton });
     new ResizeObserver(fitToolbar).observe(bar);
   }
 
@@ -1364,7 +1359,7 @@
     forward: () => withPage(p => p.forward()),
     reload: () => withPage(p => p.reload()),
     hardReload: () => withPage(p => p.hardReload()),
-    home: () => withPage(p => p.load(HOME)),
+    home: () => withPage(p => p.home()),
     zoomIn: c => withTarget(c, p => p.setZoom(stepZoom(p.zoom, 1))),
     zoomOut: c => withTarget(c, p => p.setZoom(stepZoom(p.zoom, -1))),
     resetZoom: c => withTarget(c, p => p.setZoom(1)),
@@ -1517,7 +1512,7 @@
       defaultRenderer: 'always',
       disableFloatingGroups: true,
       defaultTabComponent: 'web',
-      createComponent: ({ id, name }) => (name === CLAUDE_PANEL ? new ClaudePanel(id) : new Page(id)),
+      createComponent: ({ id, name }) => (name === CLAUDE_PANEL ? new ClaudePanel() : new Page(id)),
       createTabComponent: () => new TabHeader(),
       createPrefixHeaderActionComponent: group => new NavBar(group),
       createLeftHeaderActionComponent: group => new AddButton(group),

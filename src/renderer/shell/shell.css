@@ -233,8 +233,6 @@ button {
 }
 
 .hf-mac #toolbar button,
-.hf-mac #toolbar input,
-.hf-mac #toolbar a,
 .hf-mac .hf-menu,
 .hf-mac .hf-modal-backdrop {
   -webkit-app-region: no-drag;
