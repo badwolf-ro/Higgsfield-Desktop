@@ -1,7 +1,6 @@
-// Tab/dock UI. Every tab is a dockview panel holding one <webview>. Panels use the
-// 'always' renderer: dockview keeps their content in one overlay container and only
-// repositions it, so a webview is never re-parented (which would reload the page)
-// when its tab is dragged to another group.
+// Tab/dock UI. Every tab is a dockview panel holding one <webview>, with the 'always' renderer:
+// dockview keeps the content in one overlay and only repositions it, so dragging a tab to
+// another group never re-parents its webview (which would reload the page).
 (() => {
   'use strict';
 
@@ -28,8 +27,6 @@
   const headerParts = new Set(); // per-group header widgets that mirror the active tab
   const headerGroups = new WeakMap(); // header widget element -> its group
   const closedUrls = [];
-
-  // ---------- helpers ----------
 
   function parse(url) {
     try { return new URL(url); } catch { return null; }
@@ -151,8 +148,6 @@
     button.addEventListener('click', e => { e.stopPropagation(); onClick(e); });
     return button;
   }
-
-  // ---------- tab content: one webview ----------
 
   class Page {
     constructor(id) {
@@ -316,8 +311,6 @@
     }
   }
 
-  // ---------- tab content: the Claude · Higgsfield MCP panel ----------
-
   const CLAUDE_PANEL = 'claude'; // its panel id and component name; there is at most one
   const CLAUDE_TITLE = 'Claude MCP';
 
@@ -364,8 +357,6 @@
       panel.api.setActive();
     }
   }
-
-  // ---------- tab header ----------
 
   class TabHeader {
     constructor() {
@@ -414,8 +405,6 @@
       this.disposers = [];
     }
   }
-
-  // ---------- group header actions ----------
 
   class HeaderPart {
     constructor(group) {
@@ -517,8 +506,6 @@
     dispose() {}
   }
 
-  // ---------- empty state ----------
-
   class EmptyState {
     constructor() {
       this.element = el('div', 'hf-empty');
@@ -541,8 +528,6 @@
 
     init() {}
   }
-
-  // ---------- tabs ----------
 
   function nextId() {
     let id;
@@ -638,8 +623,6 @@
     openTab();
   }
 
-  // ---------- state sync with main ----------
-
   function groupsInLayoutOrder() {
     const ids = [];
     const walk = node => {
@@ -711,9 +694,6 @@
     sendTabs();
     refreshUi();
   }
-
-  // ---------- window chrome: one toolbar row ----------
-  // [section buttons ▾] [Projects ▾ / current project] [pinned projects] … [status] [Workspace ▾] [lock]
 
   const chrome = { quick: [], workspaces: [], csProject: null, csProjects: [], menu: null, menuQuery: '' };
   const SEARCH_FROM = 7; // the Projects menu gets a search box from this many projects
@@ -1229,8 +1209,6 @@
     syncQuickSections();
   }
 
-  // ---------- toasts ----------
-
   function toast(text, filePath) {
     const host = document.getElementById('toasts');
     const item = el('div', 'hf-toast');
@@ -1255,8 +1233,6 @@
     item.addEventListener('mouseenter', () => clearTimeout(timer));
     item.addEventListener('mouseleave', () => { timer = setTimeout(dismiss, 2000); });
   }
-
-  // ---------- prompt dialog ----------
 
   let openPrompt = null;
 
@@ -1330,8 +1306,6 @@
     input.focus();
     input.select();
   }
-
-  // ---------- commands from main ----------
 
   function withPage(fn) {
     const page = activePage();
@@ -1408,8 +1382,6 @@
     }
   }
 
-  // ---------- startup ----------
-
   function tabMenu({ panel }) {
     const page = pages.get(panel.id);
     if (!page) {
@@ -1436,12 +1408,9 @@
     ];
   }
 
-  // A press in a group header must keep receiving pointer moves while the cursor crosses
-  // a webview; otherwise a quick flick onto a page never passes dockview's drag threshold
-  // and the release is lost inside the guest. Dockview only shields webviews once a drag
-  // has started, so shield them from the press itself.
-  // Same for dockview's popovers (the tab menu and the overflow list): they close on Escape
-  // or a click outside, both of which a focused or clicked webview would swallow.
+  // Dockview shields webviews only once a drag starts; a quick flick from a group header onto a page
+  // would never pass its drag threshold and the release would be lost in the guest. So shield from the
+  // press. Its popovers close on Escape or a click outside, which a focused or clicked webview swallows.
   function shieldWebviews() {
     const body = document.body;
     const release = () => body.classList.remove('hf-pressing');

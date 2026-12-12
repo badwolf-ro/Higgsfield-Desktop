@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld('hf', {
   setQuickSections: ids => ipcRenderer.send('shell:set-quick-sections', ids),
   projectAction: (op, key) => ipcRenderer.send('shell:project', { op, key }),
   openClaude: () => ipcRenderer.send('shell:open-claude'),
-  // The Claude · Higgsfield MCP panel docked among the tabs (same calls as preload/claude.js).
+  // The docked Claude MCP panel: the same calls as preload/claude.js, which a sandboxed preload cannot require.
   claude: {
     getState: () => ipcRenderer.invoke('claude:get-state'),
     decide: (rid, behavior, message) => ipcRenderer.invoke('claude:decide', String(rid), String(behavior), String(message || '')),

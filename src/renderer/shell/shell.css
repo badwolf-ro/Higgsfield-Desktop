@@ -54,8 +54,6 @@ button {
   stroke-linejoin: round;
 }
 
-/* ---------- toolbar ---------- */
-
 #toolbar {
   display: flex;
   align-items: center;
@@ -307,8 +305,6 @@ button {
   color: var(--hf-accent);
 }
 
-/* ---------- toolbar and header menus ---------- */
-
 .hf-menu {
   position: fixed;
   z-index: 10002;
@@ -504,8 +500,6 @@ button {
   font-size: 12.5px;
 }
 
-/* ---------- toolbar status ---------- */
-
 .hf-status {
   display: flex;
   align-items: center;
@@ -584,7 +578,7 @@ button {
   }
 }
 
-/* ---------- dockview theme (layered over dockview-theme-dark) ---------- */
+/* dockview theme, layered over dockview-theme-dark */
 
 .dockview-theme-dark.hf-theme {
   --dv-group-view-background-color: var(--hf-bg);
@@ -658,8 +652,6 @@ button {
   border-radius: 5px;
 }
 
-/* ---------- tab ---------- */
-
 .hf-tab {
   display: flex;
   align-items: center;
@@ -709,8 +701,6 @@ button {
 .hf-tab:hover .hf-tab-close {
   visibility: visible;
 }
-
-/* ---------- group header buttons ---------- */
 
 .hf-icon-button {
   display: inline-flex;
@@ -800,8 +790,6 @@ button {
   color: var(--hf-text);
 }
 
-/* ---------- page ---------- */
-
 .hf-page {
   position: absolute;
   inset: 0;
@@ -821,8 +809,6 @@ button {
 .hf-menu-open webview {
   pointer-events: none;
 }
-
-/* ---------- empty state ---------- */
 
 .hf-empty {
   display: flex;
@@ -899,8 +885,6 @@ button {
   background: var(--hf-surface-2);
 }
 
-/* ---------- toasts ---------- */
-
 #toasts {
   position: fixed;
   right: 14px;
@@ -958,8 +942,6 @@ button {
 @keyframes hf-toast-in {
   from { opacity: 0; transform: translateY(6px); }
 }
-
-/* ---------- prompt dialog ---------- */
 
 .hf-modal-backdrop {
   position: fixed;
@@ -1064,7 +1046,7 @@ button {
   from { opacity: 0; }
 }
 
-/* ---------- the Claude · Higgsfield MCP panel (../claude/claude.css styles its inside) ---------- */
+/* The docked Claude MCP panel; ../claude/claude.css styles its inside */
 
 .hf-claude-panel {
   position: absolute;
