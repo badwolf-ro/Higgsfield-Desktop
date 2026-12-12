@@ -45,11 +45,18 @@
     return SHADES[FALLBACK[hash(project.id || project.key || project.name) % FALLBACK.length]];
   }
 
-  // Dark text on light colours, light text on dark ones.
-  function foreground(hex) {
+  // Dark or white text, whichever contrasts more with the colour (WCAG contrast ratio).
+  function luminance(hex) {
     const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
       .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.25 ? '#0f1113' : '#ffffff';
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  const DARK = '#0f1113';
+  function foreground(hex) {
+    const l = luminance(hex);
+    const onDark = (l + 0.05) / (luminance(DARK) + 0.05);
+    const onWhite = 1.05 / (l + 0.05);
+    return onDark >= onWhite ? DARK : '#ffffff';
   }
 
   // "Kikimora" → K, "New project 3" → N3.

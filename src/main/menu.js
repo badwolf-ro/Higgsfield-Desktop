@@ -60,6 +60,7 @@ function build(opts) {
         action('closeTab', { label: 'Close Tab' }),
         sep,
         action('openDownloads', { label: 'Open Downloads Folder' }),
+        action('openClaude', { label: 'Claude MCP Activity' }),
         sep,
         ...(mac ? [] : [
           action('openSettings', { label: 'Settings…' }),

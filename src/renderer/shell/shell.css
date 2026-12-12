@@ -266,6 +266,38 @@ button {
   margin-left: -2px;
 }
 
+.hf-claude-button.hf-waiting {
+  background: var(--hf-accent);
+  color: var(--hf-on-accent);
+  font-weight: 600;
+  animation: hf-claude-wait 1.6s ease-in-out infinite;
+}
+.hf-claude-button.hf-waiting:hover {
+  background: var(--hf-accent);
+  color: var(--hf-on-accent);
+  filter: brightness(1.08);
+}
+.hf-claude-count:empty {
+  display: none;
+}
+.hf-claude-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--hf-on-accent);
+  color: var(--hf-accent);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+@keyframes hf-claude-wait {
+  50% { box-shadow: 0 0 0 3px rgba(209, 254, 23, 0.25); }
+}
+.hf-compact .hf-claude-label {
+  display: none;
+}
+
 .hf-lock-button {
   width: 30px;
   padding: 0;
@@ -1032,4 +1064,12 @@ button {
 
 @keyframes hf-fade-in {
   from { opacity: 0; }
+}
+
+/* ---------- the Claude · Higgsfield MCP panel (../claude/claude.css styles its inside) ---------- */
+
+.hf-claude-panel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }

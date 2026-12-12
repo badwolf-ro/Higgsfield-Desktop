@@ -23,7 +23,7 @@ function toggleWindow() {
   else showWindow();
 }
 
-// opts: { settings, icon, getWindow(), onNewTab(), onOpenDownloads(), onQuit() }
+// opts: { settings, icon, getWindow(), onNewTab(), onOpenDownloads(), onOpenClaude(), onQuit() }
 function init(opts) {
   ({ settings, getWindow } = opts);
   if (process.platform === 'darwin') return;
@@ -35,6 +35,7 @@ function init(opts) {
     { label: 'Show Higgsfield', click: showWindow },
     { label: 'New tab', click: opts.onNewTab },
     { label: 'Open downloads folder', click: opts.onOpenDownloads },
+    { label: 'Claude MCP activity', click: opts.onOpenClaude },
     { type: 'separator' },
     { label: 'Quit Higgsfield', click: opts.onQuit },
   ]));
@@ -69,6 +70,11 @@ function handleClose(event) {
   }
 }
 
+// Claude Code approvals waiting in the Claude · Higgsfield MCP window.
+function setWaiting(count) {
+  if (tray) tray.setToolTip(count > 0 ? `Higgsfield: Claude is waiting for your OK (${count})` : 'Higgsfield');
+}
+
 function setQuitting() {
   quitting = true;
 }
@@ -77,4 +83,4 @@ function destroy() {
   if (tray) { tray.destroy(); tray = null; }
 }
 
-module.exports = { init, toggleWindow, showWindow, handleClose, setQuitting, destroy };
+module.exports = { init, toggleWindow, showWindow, handleClose, setWaiting, setQuitting, destroy };

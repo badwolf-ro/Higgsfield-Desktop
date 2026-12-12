@@ -112,6 +112,7 @@ function update(payload, live) {
   }
   if (!job.type && payload.job_set_type) job.type = payload.job_set_type;
   const file = resultFile(payload);
+  if (opts.onJob) opts.onJob(id, status, file);
   if (file && !job.file) {
     job.file = file;
     if (job.fileDue) fileReady(job);
@@ -254,7 +255,7 @@ function watch(contents) {
 }
 
 // options: { settings, icon, getWindow(), getTab(webContentsId), onClick(webContentsId|null), onStatus(count),
-//            onFolderRenamed(folderId, name), onFileReady(webContentsId|null, url) }
+//            onFolderRenamed(folderId, name), onFileReady(webContentsId|null, url), onJob(id, status, url) }
 function init(options) {
   opts = options;
   setInterval(reportStatus, 60 * 1000).unref();

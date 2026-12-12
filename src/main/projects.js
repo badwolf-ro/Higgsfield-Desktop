@@ -105,6 +105,7 @@ class Projects extends EventEmitter {
       .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0))
       .map(p => ({
         key: p.key,
+        id: p.id || null, // Higgsfield's id for the project (its folder id)
         name: p.name,
         url: p.url,
         downloadFolder: this.folderFor(p),

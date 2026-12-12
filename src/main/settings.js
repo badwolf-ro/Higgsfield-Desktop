@@ -32,6 +32,14 @@ function defaults() {
       fitDesktop: true, // lay narrow panels out at the desktop width and scale them down
       locked: false,
     },
+    claude: { // the Claude · Higgsfield MCP window (src/main/claude.js)
+      approvals: true, // Claude Code asks for Higgsfield MCP calls here instead of in the terminal
+      popup: true, // the window comes up, without the keyboard, when Claude asks
+      notify: true,
+      pinned: false, // the popped-out window stays on top
+      place: 'dock', // 'dock': a panel among the tabs; 'window': its own window
+      clearedAt: 0, // the activity list shows calls after this time
+    },
     hotkeys: Object.fromEntries(ACTIONS.map(a => [a.id, a.hotkey])),
   };
 }

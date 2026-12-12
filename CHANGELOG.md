@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.6.0
+
+### New
+
+- **Claude MCP panel.** An add-on for Claude Code's Higgsfield MCP. When Claude wants to generate, you answer here instead of in the terminal: the request shows its **project** (by name, from your Cinema Studio projects), **model**, **resolution**, **aspect ratio** and the **references** attached to it, each named from its line in the prompt. **Allow** lets the MCP send it; **Deny** tells Claude no, with an optional note. The prompt and the other settings are one click away.
+  - It docks among your tabs like any panel (drag it, split it), or **Pop out** into its own window and **Dock in app** again.
+  - It comes up when Claude asks, without taking the keyboard, so typing elsewhere can never answer it; a notification and a lit **Claude** button in the toolbar (with a count) say something is waiting.
+  - **Activity** lists Claude's Higgsfield calls: what was allowed or denied, and each job's status as it runs and finishes, with a link to the result.
+  - Works both ways: the terminal's question stays open while the app waits, and an answer given there shows in the app as **Allowed in terminal** or **Denied in terminal**.
+  - **Approve here** off, the app closed, or no answer in 15 minutes: Claude Code asks in the terminal as before. The app never answers on its own.
+  - Opened from the toolbar, **File → Claude MCP Activity**, the tray menu or **Ctrl+Shift+M**.
+  - Needs the Claude Code hook `~/.claude/hooks/higgsfield-desk.py` (see the README).
+
 ## 2.5.0
 
 ### New

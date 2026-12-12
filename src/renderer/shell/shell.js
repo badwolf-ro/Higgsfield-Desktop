@@ -122,6 +122,7 @@
     search: ['M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14', 'M16 16l4 4'],
     folder: ['M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'],
     rename: ['M5 19h3.5L18.2 9.3a2.1 2.1 0 0 0-3-3L5.5 16v3z', 'M13.5 8l3 3'],
+    claude: ['M12 3v18', 'M3 12h18', 'M5.6 5.6l12.8 12.8', 'M18.4 5.6L5.6 18.4'],
     sliders: ['M4 7h10', 'M18 7h2', 'M4 17h4', 'M12 17h8', 'M16 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4', 'M10 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4'],
   };
 
@@ -313,6 +314,56 @@
       this.watchers.clear();
       this.webview.remove();
       tabsChanged();
+    }
+  }
+
+  // ---------- tab content: the Claude · Higgsfield MCP panel ----------
+
+  const CLAUDE_PANEL = 'claude'; // its panel id and component name; there is at most one
+  const CLAUDE_TITLE = 'Claude MCP';
+
+  // The view from ../claude/ui.js, docked among the tabs. It can also pop out into its own window.
+  class ClaudePanel {
+    constructor(id) {
+      this.id = id;
+      this.element = el('div', 'hf-claude-panel');
+      this.view = null;
+    }
+
+    init(params) {
+      this.api = params.api;
+      this.view = window.HFClaude.mount(this.element, hf.claude, {
+        docked: true,
+        onWaiting: n => this.api.setTitle(n > 0 ? `${CLAUDE_TITLE} (${n})` : CLAUDE_TITLE),
+      });
+    }
+
+    dispose() {
+      if (this.view) this.view.dispose();
+      this.view = null;
+    }
+  }
+
+  // op 'show': opens the panel (to the right of the tabs) or brings it forward in its group; 'close'.
+  function claudePanel(command) {
+    let panel = api.getPanel(CLAUDE_PANEL);
+    if (command.op === 'close') {
+      if (panel) panel.api.close();
+      return;
+    }
+    if (!panel) {
+      const reference = api.activeGroup;
+      panel = api.addPanel({
+        id: CLAUDE_PANEL,
+        component: CLAUDE_PANEL,
+        tabComponent: 'web',
+        title: CLAUDE_TITLE,
+        renderer: 'always',
+        position: reference ? { referenceGroup: reference, direction: 'right' } : undefined,
+        initialWidth: 460,
+      });
+    } else if (command.focus || panel.group.activePanel !== panel) {
+      panel.api.setActive();
     }
   }
 
@@ -707,6 +758,12 @@
     const status = el('div', 'hf-status');
     status.append(activity, lastFile);
 
+    // Claude Code's Higgsfield MCP calls; lights up while Claude waits for an OK.
+    const claudeCount = el('span', 'hf-claude-count');
+    const claudeButton = toolButton('hf-claude-button', [icon('claude'), el('span', 'hf-claude-label', 'Claude'), claudeCount],
+      'Claude MCP activity and approvals');
+    claudeButton.addEventListener('click', () => hf.openClaude());
+
     const wsButton = toolButton('hf-workspace-button', [icon('layout'), el('span', null, 'Workspace'), icon('chevron')]);
     wsButton.setAttribute('aria-haspopup', 'menu');
     wsButton.setAttribute('aria-expanded', 'false');
@@ -722,8 +779,8 @@
     pinned.setAttribute('role', 'toolbar');
     pinned.setAttribute('aria-label', 'Pinned projects');
 
-    bar.append(quick, quickMore, projectButton, pinned, el('div', 'hf-toolbar-spacer'), status, wsButton, lockButton);
-    Object.assign(chrome, { bar, quickBox: quick, pinnedBox: pinned, projectButton, projectName, activity, lastFile, wsButton, lockButton });
+    bar.append(quick, quickMore, projectButton, pinned, el('div', 'hf-toolbar-spacer'), status, claudeButton, wsButton, lockButton);
+    Object.assign(chrome, { bar, quickBox: quick, pinnedBox: pinned, projectButton, projectName, activity, lastFile, claudeButton, claudeCount, wsButton, lockButton });
     new ResizeObserver(fitToolbar).observe(bar);
   }
 
@@ -902,6 +959,15 @@
     activity.classList.toggle('hf-busy', n > 0);
     if (n > 0) activity.append(el('span', 'hf-pulse'), el('span', null, n + ' generating'));
     else activity.textContent = 'Ready';
+  }
+
+  function setClaudeWaiting(count) {
+    const n = Math.max(0, Number(count) || 0);
+    chrome.claudeButton.classList.toggle('hf-waiting', n > 0);
+    chrome.claudeCount.textContent = n > 0 ? String(n) : '';
+    chrome.claudeButton.title = n > 0
+      ? `Claude is waiting for your OK on ${n === 1 ? 'a Higgsfield call' : n + ' Higgsfield calls'}`
+      : 'Claude MCP activity and approvals';
   }
 
   function setLastFile(filePath) {
@@ -1331,6 +1397,8 @@
       refreshUi();
     },
     status: c => setGenerating(c.generating),
+    claude: c => setClaudeWaiting(c.waiting),
+    claudePanel,
     fullScreen: c => document.body.classList.toggle('hf-fullscreen', !!c.on),
   };
 
@@ -1349,6 +1417,16 @@
 
   function tabMenu({ panel }) {
     const page = pages.get(panel.id);
+    if (!page) {
+      return [
+        { label: 'Pop out to its own window', action: () => hf.claude.popOut() },
+        'separator',
+        { label: 'Split right', action: () => split('right', panel) },
+        { label: 'Split down', action: () => split('bottom', panel) },
+        'separator',
+        'close',
+      ];
+    }
     return [
       { label: 'New tab to the right', action: () => openTab({ group: panel.group, index: indexAfter(panel) }) },
       { label: 'Duplicate', action: () => openTab({ url: page && page.url, group: panel.group, index: indexAfter(panel) }) },
@@ -1439,7 +1517,7 @@
       defaultRenderer: 'always',
       disableFloatingGroups: true,
       defaultTabComponent: 'web',
-      createComponent: ({ id }) => new Page(id),
+      createComponent: ({ id, name }) => (name === CLAUDE_PANEL ? new ClaudePanel(id) : new Page(id)),
       createTabComponent: () => new TabHeader(),
       createPrefixHeaderActionComponent: group => new NavBar(group),
       createLeftHeaderActionComponent: group => new AddButton(group),
@@ -1462,6 +1540,7 @@
     buildToolbar();
     setWorkspaces(state.workspaces);
     setGenerating(state.generating);
+    setClaudeWaiting(state.claudeWaiting);
     setCsProjects(state.csProjects);
     setQuickSections(state.quickSections);
     api = createDock();

@@ -128,6 +128,35 @@ When an image or video finishes, you get a Windows notification and the taskbar 
 
 > Higgsfield raises no notifications of its own for image or video jobs. The app reads the same live job-status updates the site receives, entirely on your machine, and never sends anything anywhere.
 
+### ✱ Claude MCP panel
+
+An add-on for Claude Code's Higgsfield MCP: when Claude wants to generate, you can answer in the app or in the terminal, and the app shows which answer was given and where.
+
+- **The request at a glance:** the **project** (by name, from your Cinema Studio projects), the **model**, **resolution**, **aspect ratio** and every **reference** attached, each named from its line in the prompt (`<<<image_1>>> — THE ALIEN` shows as *THE ALIEN*). The prompt and the other settings open with one click.
+- **Allow** lets the MCP send it. **Deny** tells Claude no, with an optional note it reads.
+- **Docked or popped out:** a panel among your tabs, or its own window (**Pop out** / **Dock in app**).
+- **It comes up when Claude asks** without taking the keyboard, so typing elsewhere can never answer it. A notification and the lit **Claude** button in the toolbar say something is waiting.
+- **Activity:** Claude's Higgsfield calls, what was allowed or denied, and each job's status as it runs and finishes, with a link to the result.
+- **Both ways:** Claude Code's own question stays open in the terminal while the app waits. Answer either one: an answer in the app closes the terminal's question, and an answer in the terminal shows in the app as **Allowed in terminal** or **Denied in terminal**.
+- **Safe by default:** with **Approve here** off, the app closed, or no answer within 15 minutes, Claude Code asks in the terminal as before. The app never answers on its own.
+
+**Setup:** the panel is fed by a Claude Code hook, `~/.claude/hooks/higgsfield-desk.py`, registered in `~/.claude/settings.json`:
+
+```json
+"hooks": {
+  "PermissionRequest": [{ "matcher": "mcp__claude_ai_Higgsfield__.*",
+    "hooks": [{ "type": "command", "command": "~/.claude/hooks/higgsfield-desk.py", "timeout": 960 }] }],
+  "PostToolUse": [{ "matcher": "mcp__claude_ai_Higgsfield__.*",
+    "hooks": [{ "type": "command", "command": "~/.claude/hooks/higgsfield-desk.py", "timeout": 10 }] }],
+  "PostToolUseFailure": [{ "matcher": "mcp__claude_ai_Higgsfield__.*",
+    "hooks": [{ "type": "command", "command": "~/.claude/hooks/higgsfield-desk.py", "timeout": 10 }] }]
+}
+```
+
+Claude Code asks only for the tools in your `permissions.ask` list (for example `generate_image`, `generate_video`), so those are the ones that come to the app. It works from Windows, WSL and macOS terminals: the hook and the app talk through the folder `.higgsfield-mcp` in your home folder (on WSL, your Windows home), with no network port.
+
+**Logs:** `logs/hook.log` (what each hook saw and did) and `logs/app.log` (cards shown and why they went, clicks, errors) in the same `.higgsfield-mcp` folder; click the line under the panel's title to open it.
+
 ### 📌 Tray
 
 - **Closing keeps it running** in the system tray, so long renders finish and alerts still arrive.
@@ -190,6 +219,9 @@ Everything sits in `%APPDATA%\Higgsfield` (on a Mac, `~/Library/Application Supp
 | `projects.json` | Cinema Studio projects the app has seen, and their folders |
 | `window-state.json` | Window size and position |
 | `Partitions\higgsfield\` | The site's cookies, login and cache |
+| `claude-mcp\` | The Claude MCP panel's activity history and window position |
+
+The Claude MCP panel and Claude Code's hook share `%USERPROFILE%\.higgsfield-mcp` (`~/.higgsfield-mcp` on a Mac): the app's heartbeat, the hook's events, and each request and answer while one is waiting.
 
 Deleting the folder resets the app completely.
 
@@ -229,12 +261,14 @@ src/main/viewport.js        Per-tab desktop-width layout and zoom (CDP device-me
 src/main/notify.js          Generation-finished detection, Windows notifications, finished files for auto-download
 src/main/cdp.js             One DevTools Protocol session per tab, shared by the two above
 src/main/tray.js            Tray icon and close-to-tray
+src/main/claude.js          Claude MCP panel: the folder shared with Claude Code's hook, approvals, activity, its window
 src/main/menu.js            Menu bar
 src/shared/actions.js       Which addresses are Higgsfield, its sections, every action and its default shortcut
 src/shared/keys.js          Shortcut parsing, display and validation (main + pages)
 src/shared/badge.js         A project's lettered badge: initials and colour (toolbar and Settings)
 src/renderer/shell/         Toolbar (section buttons, Projects menu, pinned projects, workspaces), tabs and docking (dockview-core, one <webview> per tab)
 src/renderer/settings/      Settings window
+src/renderer/claude/        Claude MCP view (ui.js), mounted as a docked panel or in its own window
 src/preload/                Bridges between those pages and the main process
 build/icon.png              App icon
 build/icon-mac.png          App icon on the macOS grid (1024 px, padded, with its shadow)

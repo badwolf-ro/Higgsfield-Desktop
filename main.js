@@ -6,6 +6,7 @@ const hotkeys = require('./src/main/hotkeys');
 const downloads = require('./src/main/downloads');
 const tray = require('./src/main/tray');
 const notify = require('./src/main/notify');
+const claude = require('./src/main/claude');
 const viewport = require('./src/main/viewport');
 const workspaces = require('./src/main/workspaces');
 const projects = require('./src/main/projects');
@@ -257,6 +258,7 @@ function dispatch(id) {
       break;
     }
     case 'openSettings': openSettings('general'); break;
+    case 'openClaude': claude.show(); break;
     case 'openHotkeys': openSettings('hotkeys'); break;
     case 'clearCache': clearCache(); break;
     case 'toggleWindow': tray.toggleWindow(); break;
@@ -648,6 +650,7 @@ function registerIpc() {
     locked: settings.get().layout.locked,
     quickSections: quickSections(),
     generating,
+    claudeWaiting: claude.waitingCount(),
   }));
   on(fromShell, 'shell:save-layout', layout => {
     if (!layout || typeof layout !== 'object') return;
@@ -691,6 +694,7 @@ function registerIpc() {
     }));
     showActiveProject();
   });
+  on(fromShell, 'shell:open-claude', () => claude.show());
   on(fromShell, 'shell:show-in-folder', filePath => {
     if (savedFiles.has(filePath)) shell.showItemInFolder(filePath);
   });
@@ -792,6 +796,7 @@ if (!app.requestSingleInstanceLock()) {
       icon: ICON,
       onNewTab: () => sendCommand({ type: 'newTab' }),
       onOpenDownloads: () => downloads.openFolder(),
+      onOpenClaude: () => claude.show(),
       onQuit: () => app.quit(),
     });
 
@@ -809,10 +814,33 @@ if (!app.requestSingleInstanceLock()) {
         tray.showWindow();
         sendCommand({ type: 'focusTab', webContentsId: id });
       },
+      onJob: (id, status, url) => claude.onJob(id, status, url),
       onStatus: count => {
         generating = count;
         sendCommand({ type: 'status', generating: count }, { reveal: false });
         if (IS_MAC) app.dock.setBadge(count > 0 ? String(count) : '');
+      },
+    });
+
+    claude.init({
+      settings,
+      icon: ICON,
+      onPending: count => {
+        sendCommand({ type: 'claude', waiting: count }, { reveal: false });
+        tray.setWaiting(count);
+      },
+      // A Higgsfield page opens in a tab; anything else (a result on the CDN) in the browser.
+      openUrl: url => (isSite(url) ? sendCommand({ type: 'newTab', url }) : openExternal(url)),
+      openFolder: dir => shell.openPath(dir),
+      projects: () => projects.list(),
+      getMainWindow: () => mainWindow,
+      sendCommand: command => sendCommand(command, { reveal: false }),
+      // Comes forward without taking the keyboard when inactive.
+      showMainWindow: ({ inactive } = {}) => {
+        if (!mainWindow) return;
+        if (!inactive) return tray.showWindow();
+        if (!mainWindow.isVisible() || mainWindow.isMinimized()) mainWindow.showInactive();
+        else mainWindow.moveTop();
       },
     });
 
@@ -826,6 +854,7 @@ if (!app.requestSingleInstanceLock()) {
 
     projects.on('change', list => {
       sendCommand({ type: 'csProjects', items: menuProjects() }, { reveal: false });
+      claude.projectsChanged();
       for (const id of tabProjects.keys()) showTabProject(id);
       showActiveProject();
       sendToSettings('settings:projects-changed', list);
@@ -866,6 +895,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('before-quit', () => tray.setQuitting());
   app.on('will-quit', () => {
+    claude.dispose();
     hotkeys.dispose();
     tray.destroy();
   });

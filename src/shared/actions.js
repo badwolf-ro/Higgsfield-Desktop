@@ -68,6 +68,7 @@
     { id: 'toggleFullscreen', group: 'View', label: 'Full screen', hotkey: 'F11', mac: 'Ctrl+Super+F', handler: 'main' },
     { id: 'devTools', group: 'View', label: 'Developer tools for this tab', hotkey: 'Ctrl+Shift+I', mac: 'Alt+Super+I', handler: 'shell' },
 
+    { id: 'openClaude', group: 'App', label: 'Claude MCP activity and approvals', hotkey: 'Ctrl+Shift+M', mac: 'Super+Shift+M', handler: 'main' },
     { id: 'openDownloads', group: 'App', label: 'Open downloads folder', hotkey: 'Ctrl+J', mac: 'Alt+Super+L', handler: 'main' },
     { id: 'openSettings', group: 'App', label: 'Settings', hotkey: 'Ctrl+,', mac: 'Super+,', handler: 'main' },
     { id: 'openHotkeys', group: 'App', label: 'Hotkeys', hotkey: '', handler: 'main' },
