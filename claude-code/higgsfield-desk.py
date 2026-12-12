@@ -46,6 +46,8 @@ WATCH_AFTER_STOP = 15   # seconds a detached watcher looks for the terminal's an
 WATCH_TERMINAL = 3600   # ... when the question went to the terminal from the start
 REJECTED_TEXT = "The user doesn't want to proceed"
 LOG_MAX = 2_000_000
+# How Claude Code stops a hook. Windows has no SIGHUP (nor fork: there the watcher is skipped).
+STOP_SIGNALS = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGINT", "SIGHUP") if hasattr(signal, name))
 
 LOG = {"file": None, "ctx": ""}  # set in main(): the log file and "tool sid key" of this call
 
@@ -194,7 +196,7 @@ def watch_terminal(base, info, answer, seconds, fallback=None):
         return
     try:
         pid = os.fork()
-    except OSError as err:
+    except (AttributeError, OSError) as err:  # AttributeError: no fork on Windows
         log(f"could not start the watcher: {err}")
         pid = -1
     if pid != 0:
@@ -210,7 +212,7 @@ def watch_terminal(base, info, answer, seconds, fallback=None):
         null = os.open(os.devnull, os.O_RDWR)
         for fd in (0, 1, 2):
             os.dup2(null, fd)
-        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        for sig in STOP_SIGNALS:
             signal.signal(sig, signal.SIG_DFL)
         start = time.time()
         end = start + seconds
@@ -306,7 +308,7 @@ def ask(base, data):
             "No or Esc in the terminal, or the session ended; card removed")
         watch_terminal(base, {"rid": rid}, answer, WATCH_AFTER_STOP, fallback={"ev": "withdrawn", "rid": rid})
         os._exit(0)
-    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    for sig in STOP_SIGNALS:
         signal.signal(sig, stopped)
 
     deadline = now + WAIT_SECONDS
