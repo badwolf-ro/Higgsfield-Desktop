@@ -1,11 +1,7 @@
-// The Claude · Higgsfield MCP view: what Claude Code is waiting for an OK on, and its Higgsfield MCP calls.
-// One module, mounted in two places: a panel docked among the tabs (shell) and its own window
-// (claude/index.html). window.HFClaude.mount(root, api, { docked }) -> { dispose() }.
-// `api` is window.hf.claude in the shell and window.claudeApi in the window; both have the same calls.
+// The Claude MCP view, mounted docked among the tabs (shell, api = window.hf.claude) and in its own
+// window (claude/index.html, api = window.claudeApi): window.HFClaude.mount(root, api, { docked, onWaiting }).
 (function () {
   'use strict';
-
-  // ---------- helpers ----------
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -147,8 +143,6 @@
     }
   }
 
-  // ---------- the view ----------
-
   function mount(root, api, options = {}) {
     const docked = !!options.docked;
     const entries = new Map(); // uid -> entry
@@ -162,7 +156,6 @@
     let filter = localStorage.getItem('hfc-filter') || 'gen';
     const disposers = [];
 
-    // -- skeleton --
     const view = el('div', 'hfc');
     const top = el('header', 'hfc-top');
     const title = el('div', 'hfc-title');
@@ -220,8 +213,6 @@
     view.append(top, switches, pendingBox, activity);
     root.replaceChildren(view);
 
-    // -- project and references --
-
     function projectFor(folderId) {
       if (!folderId) return null;
       return projects[String(folderId).toLowerCase()] || { name: 'Folder ' + shortId(folderId), id: folderId, unknown: true };
@@ -262,7 +253,6 @@
       return ul;
     }
 
-    // Project, model, resolution, aspect ratio and references of one generation.
     function facts(params, { project = true } = {}) {
       const dl = el('dl', 'hfc-facts');
       const row = (label, value) => {
@@ -341,8 +331,6 @@
       return box;
     }
 
-    // ---------- waiting for an OK ----------
-
     function renderPending() {
       const focusedRid = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.rid;
       pendingBox.replaceChildren(...pending.map(pendingCard));
@@ -406,8 +394,6 @@
       card.append(foot);
       return card;
     }
-
-    // ---------- activity ----------
 
     const APPROVAL = {
       waiting: ['Waiting for you', 'hfc-st-wait'],
@@ -534,8 +520,6 @@
       if (!visible(entry)) { if (old) old.remove(); return; }
       if (old) old.replaceWith(row(entry)); else renderList();
     }
-
-    // ---------- header ----------
 
     function renderPlace() {
       placeButton.textContent = docked ? 'Pop out' : 'Dock in app';

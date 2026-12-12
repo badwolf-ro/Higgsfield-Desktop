@@ -32,8 +32,6 @@
 .hfc [hidden] { display: none !important; }
 .hfc-muted { color: var(--c-muted); }
 
-/* ---------- header ---------- */
-
 .hfc-top {
   flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 10px 14px 6px; background: var(--c-surface);
@@ -72,8 +70,6 @@
 .hfc-switch input:checked + .hfc-track::after { transform: translateX(11px); background: var(--c-on-accent); }
 .hfc-switch input:checked ~ span:last-child { color: var(--c-text); }
 .hfc-switch input:focus-visible + .hfc-track { outline: 2px solid var(--c-accent); outline-offset: 2px; }
-
-/* ---------- waiting for an OK ---------- */
 
 .hfc-pending {
   flex: none; max-height: 75%; overflow: auto; padding: 12px 12px 4px;
@@ -158,8 +154,6 @@ button.hfc-project:hover span { text-decoration: underline; text-underline-offse
 .hfc-deny:hover:not(:disabled) { border-color: var(--c-bad); color: var(--c-bad); }
 .hfc-allow { background: var(--c-accent); color: var(--c-on-accent); border-color: var(--c-accent); }
 .hfc-allow:hover:not(:disabled) { filter: brightness(1.08); }
-
-/* ---------- activity ---------- */
 
 .hfc-activity { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .hfc-activity-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px 6px; }

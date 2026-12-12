@@ -1,13 +1,10 @@
-// "Claude · Higgsfield MCP": Claude Code's calls to the Higgsfield MCP, and the approvals it asks for.
-//
-// Claude Code's hooks (higgsfield-desk.py) and this app share one folder, so it works from WSL
-// and macOS terminals alike, with no port to open:
-//   app.json              this app's heartbeat: { pid, version, approvals, beat }
-//   inbox/*.json          events from the hooks (ask, decided, expired, withdrawn, done, failed);
-//                         read in name order, appended to the history and deleted
-//   requests/<rid>.json   an approval Claude Code is waiting for, there only while its hook waits
-//   decisions/<rid>.json  the answer written here: { rid, behavior: 'allow' | 'deny', message }
-// While the app is closed, or approvals are off, the hooks leave Claude Code to ask in the terminal.
+// The Claude MCP panel: Claude Code's Higgsfield MCP calls and the approvals it asks for. The hook
+// (claude-code/higgsfield-desk.py) and the app share one folder, no port, so WSL terminals work too.
+// Its layout is a contract with installed hooks:
+//   app.json              heartbeat { pid, version, approvals, beat }; stale or approvals off: the terminal asks
+//   inbox/*.json          hook events (ask, decided, expired, withdrawn, done, failed), read in name order
+//   requests/<rid>.json   an approval a hook is waiting for, there only while it waits
+//   decisions/<rid>.json  the answer { rid, behavior: 'allow' | 'deny', message, t }
 const { app, BrowserWindow, Notification, ipcMain, clipboard, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -32,7 +29,7 @@ const MAX_ENTRIES = 500;
 const MAX_RESP = 6000; // characters of a response kept per call
 // Approvals with a known answer, from the app or read from the terminal; nothing later overrides them.
 const ANSWERED = new Set(['allowed', 'denied', 'allowed-terminal', 'denied-terminal']);
-const HISTORY_MAX = 8e6; // bytes; trimmed to half on start
+const HISTORY_MAX = 8e6; // characters; trimmed to half on start
 const LINK_MS = 2 * 60 * 60 * 1000; // a result is linked to an approval asked at most this long before
 
 let opts = null;
@@ -47,9 +44,6 @@ const pending = new Map(); // rid -> { request, seenAt, answered }
 let lastEventAt = 0;
 let timers = [];
 
-// ---------- the log ----------
-
-// One line per step: cards shown and why they went, clicks, events from the hooks, errors.
 let quietLog = false; // while the history is replayed at start
 function log(message) {
   if (quietLog) return;
@@ -69,8 +63,6 @@ function describeEvent(e) {
     e.error && 'error: ' + String(e.error).slice(0, 160)];
   return bits.filter(Boolean).join(' ');
 }
-
-// ---------- the shared folder ----------
 
 function ensureDirs() {
   for (const d of [INBOX, REQUESTS, DECISIONS]) fs.mkdirSync(d, { recursive: true });
@@ -130,8 +122,6 @@ function listJson(dir) {
   try { return fs.readdirSync(dir).filter(n => n.endsWith('.json') && !n.startsWith('.')).sort(); } catch { return []; }
 }
 
-// ---------- calls ----------
-
 // "mcp__claude_ai_Higgsfield__generate_video" -> "generate_video"
 function toolName(tool) {
   const parts = String(tool || '').split('__');
@@ -178,7 +168,7 @@ function newEntry(e) {
     key: e.key || '',
     input: e.input || null,
     approval: null, // waiting | terminal | allowed | denied | allowed-terminal | denied-terminal | expired | withdrawn
-    decision: null, // { behavior, message, t }
+    decision: null, // { behavior, message, by, t }
     result: null, // done | failed
     resp: null,
     error: null,
@@ -349,8 +339,6 @@ function pendingFor(rid) {
   return rid && fs.existsSync(path.join(REQUESTS, rid + '.json'));
 }
 
-// ---------- polling the folder ----------
-
 function readInbox() {
   const names = listJson(INBOX);
   if (!names.length) return;
@@ -423,7 +411,6 @@ function waitingCount() {
   return n;
 }
 
-// A request whose call has already run (answered in the terminal): drop its card and its file.
 function closeRequest(rid, reason) {
   try { fs.unlinkSync(path.join(REQUESTS, rid + '.json')); } catch { /* the hook removed it */ }
   if (pending.delete(rid)) {
@@ -442,8 +429,6 @@ function pendingChanged() {
     if (n === 0) win.flashFrame(false);
   }
 }
-
-// ---------- telling the user ----------
 
 const TOOL_LABELS = {
   generate_image: 'generate an image',
@@ -483,8 +468,6 @@ function announce(request) {
   n.show();
 }
 
-// ---------- answering ----------
-
 function decide(rid, behavior, message) {
   const p = pending.get(String(rid));
   if (!p || p.answered || !['allow', 'deny'].includes(behavior)) {
@@ -511,8 +494,6 @@ function decide(rid, behavior, message) {
   pendingChanged();
   return { ok: true };
 }
-
-// ---------- the window ----------
 
 // Both places that can show the view: the popped-out window and the tab UI (docked panel).
 function send(channel, value) {
@@ -583,7 +564,6 @@ function docked() {
   return opts.settings.get().claude.place !== 'window' && !!opts.getMainWindow();
 }
 
-// Docked: the panel among the tabs. Otherwise: its own window.
 // inactive: comes up without taking the keyboard, so typing elsewhere cannot answer it.
 function show({ inactive = false } = {}) {
   if (docked()) {
@@ -652,8 +632,6 @@ function registerIpc() {
   handle('claude:open-folder', () => { opts.openFolder(DIR); return true; });
   handle('claude:place', where => place(String(where)));
 }
-
-// ---------- the app's own job stream ----------
 
 // From notify.js: Higgsfield's live job updates, for jobs Claude started.
 function onJob(id, status, url) {

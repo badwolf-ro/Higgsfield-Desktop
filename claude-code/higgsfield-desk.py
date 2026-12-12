@@ -1,30 +1,23 @@
 #!/usr/bin/env python3
-"""Bridge between Claude Code and the Higgsfield desktop app's "Claude · Higgsfield MCP" window.
+"""Claude Code hook for Higgsfield MCP tools, feeding the Higgsfield desktop app's Claude MCP panel.
 
-One script for three hook events on Higgsfield MCP tools:
-  PermissionRequest   the call is waiting for the user's OK. If the desktop app is running with
-                      approvals on, the request is handed to it and the hook waits for Allow / Deny there.
-                      In every other case (app closed or hung, approvals off, no answer in time, any error)
-                      the hook prints nothing, so Claude Code shows its own permission prompt as before.
-                      It never allows anything the user did not click.
-                      Claude Code shows its terminal question at the same time, so it can be answered in
-                      either place. An answer given in the terminal is read from the session transcript
-                      (the call's tool_result) and reported to the app as decided "by": "terminal".
-  PostToolUse         logs the result (job ids, statuses) for the activity list.
-  PostToolUseFailure  logs the error.
+PermissionRequest: with the app running and approvals on, the request goes to the app and the hook
+waits for Allow / Deny there. Claude Code asks in the terminal at the same time; an answer given there
+is read from the session transcript (the call's tool_result) and reported as decided "by": "terminal".
+In every other case (app closed or hung, approvals off, no answer in time, any error) the hook prints
+nothing, so Claude Code's own prompt decides. It never allows anything the user did not click.
+PostToolUse, PostToolUseFailure: the call's result or error, for the app's activity list.
 
-What Claude Code does with a waiting hook (checked on 2.1.345): Yes in the terminal runs the call and
-leaves the hook running; No in the terminal interrupts the turn and sends the hook SIGTERM; an answer
-printed by the hook closes the terminal question.
+Claude Code with a waiting hook (checked on 2.1.345): Yes in the terminal runs the call and leaves the
+hook running; No interrupts the turn and sends the hook SIGTERM; an answer the hook prints closes the
+terminal question.
 
-The app and the hook share one folder (no network, so it works from WSL to Windows):
-  app.json            heartbeat the app rewrites every few seconds: {pid, version, approvals, beat}
-  inbox/*.json        events from the hook; the app reads, keeps and deletes them
-  requests/<rid>.json a pending approval, present only while the hook waits
-  decisions/<rid>.json the app's answer: {rid, behavior: allow|deny, message}
-
-Folder: $HIGGSFIELD_MCP_DIR, else ~/.higgsfield-mcp (on WSL: the Windows user's home).
-Log: logs/hook.log in that folder, one line per step, errors with their traceback (2 MB, then hook.log.1).
+Shared folder: $HIGGSFIELD_MCP_DIR, else ~/.higgsfield-mcp (on WSL: the Windows user's home):
+  app.json             the app's heartbeat {pid, version, approvals, beat}, rewritten every few seconds
+  inbox/*.json         events from the hook; the app reads, keeps and deletes them
+  requests/<rid>.json  a pending approval, present only while the hook waits
+  decisions/<rid>.json the app's answer {rid, behavior: allow|deny, message, t}
+Log: logs/hook.log there, one line per step, errors with their traceback (2 MB, then hook.log.1).
 """
 import glob
 import hashlib
