@@ -416,13 +416,6 @@
     r.change.focus();
   }
 
-  async function resetAll() {
-    const next = await api.resetHotkeys();
-    for (const r of rows.values()) r.errorText = '';
-    apply(next);
-    announce('All shortcuts are back to their defaults.');
-  }
-
   function searchText(action) {
     const accel = bindingOf(action.id);
     return [action.title, action.group, accel, Keys.display(accel),
@@ -471,8 +464,14 @@
         message: 'Every shortcut goes back to its default. Shortcuts you added yourself are removed.',
         ok: 'Reset all',
       });
-      if (confirmed) resetAll();
-      else $('#hk-reset-all').focus();
+      if (!confirmed) {
+        $('#hk-reset-all').focus();
+        return;
+      }
+      const next = await api.resetHotkeys();
+      for (const r of rows.values()) r.errorText = '';
+      apply(next);
+      announce('All shortcuts are back to their defaults.');
     });
 
     // Capture phase so no button or input reacts to keys meant for the recorder.
@@ -598,6 +597,7 @@
 
   // Inline rename: click the name, F2 or a Rename button. Enter saves, Esc cancels, leaving the field saves.
   // ctrl: { rows: Map, item(id), save(id, name) → Promise<boolean>, render(), emptyMessage }
+  // Returns wire(id, r, renameBtn?) for each new row.
   function inlineRename(ctrl) {
     function start(id) {
       const r = ctrl.rows.get(id);
@@ -639,7 +639,7 @@
       }
     }
 
-    function wire(id, r, renameBtn) {
+    return function wire(id, r, renameBtn) {
       r.nameBtn.addEventListener('click', () => start(id));
       if (renameBtn) renameBtn.addEventListener('click', () => start(id));
       r.row.addEventListener('keydown', e => {
@@ -660,9 +660,7 @@
       });
       r.editor.addEventListener('input', () => setRowError(r, ''));
       r.editor.addEventListener('blur', () => { if (r.editing) commit(id, { fromBlur: true }); });
-    }
-
-    return { wire };
+    };
   }
 
   let projects = []; // most recently used first
@@ -672,18 +670,18 @@
     return projects.find(p => p.key === key);
   }
 
-  const pjRename = inlineRename({
+  const wirePjRename = inlineRename({
     rows: pjRows,
     item: pjItem,
-    save: (key, name) => pjOp(key, 'rename', { key, name }),
-    render: () => renderProjects(),
+    save: (key, name) => pjOp(key, 'rename', { name }),
+    render: renderProjects,
     emptyMessage: 'Give the folder a name.',
   });
 
   // Main sends the current list back even when an op fails, so apply it either way.
-  async function pjOp(key, op, args) {
+  async function pjOp(key, op, extra) {
     setRowError(pjRows.get(key), '');
-    const res = await callApi(() => api.project(op, args));
+    const res = await callApi(() => api.project(op, { key, ...extra }));
     if (res.projects) applyProjects(res.projects);
     if (res.ok) return true;
     if (pjRows.get(key)) setRowError(pjRows.get(key), res.error);
@@ -740,22 +738,22 @@
     const r = { row, icon, nameBtn, editor, hint, pin, pinLabel, open, used, owner, forget, folderPath, change, reset, openFolder, error,
       editing: false, saving: false, errorText: '' };
 
-    pjRename.wire(key, r);
+    wirePjRename(key, r);
     pin.addEventListener('click', async () => {
       const p = pjItem(key);
-      if (await pjOp(key, p.pinned ? 'unpin' : 'pin', { key })) {
+      if (await pjOp(key, p.pinned ? 'unpin' : 'pin')) {
         announce(p.pinned ? `Unpinned ${p.name} from the toolbar.` : `Pinned ${p.name} to the toolbar.`);
       }
     });
     open.addEventListener('click', async () => {
       const name = pjItem(key).name;
-      if (await pjOp(key, 'open', { key })) announce(`Opened ${name} in Cinema Studio.`);
+      if (await pjOp(key, 'open')) announce(`Opened ${name} in Cinema Studio.`);
     });
-    change.addEventListener('click', () => pjOp(key, 'chooseFolder', { key }));
+    change.addEventListener('click', () => pjOp(key, 'chooseFolder'));
     reset.addEventListener('click', async () => {
-      if (await pjOp(key, 'resetFolder', { key })) change.focus();
+      if (await pjOp(key, 'resetFolder')) change.focus();
     });
-    openFolder.addEventListener('click', () => pjOp(key, 'openFolder', { key }));
+    openFolder.addEventListener('click', () => pjOp(key, 'openFolder'));
     forget.addEventListener('click', () => forgetProject(key));
     return r;
   }
@@ -827,7 +825,7 @@
       return;
     }
     const index = projects.findIndex(x => x.key === key);
-    if (!(await pjOp(key, 'forget', { key }))) {
+    if (!(await pjOp(key, 'forget'))) {
       if (r.row.isConnected) r.forget.focus();
       return;
     }
@@ -837,11 +835,6 @@
     else $('.nav-item.active').focus();
   }
 
-  function initProjects(initial) {
-    api.onProjectsChanged(applyProjects);
-    applyProjects(initial);
-  }
-
   let workspaces = []; // [{ id, name, tabCount, savedAt }] in the order they were saved
   const wsRows = new Map(); // workspace id -> row elements + { editing, saving, errorText }
 
@@ -849,18 +842,18 @@
     return workspaces.find(w => w.id === id);
   }
 
-  const wsRename = inlineRename({
+  const wireWsRename = inlineRename({
     rows: wsRows,
     item: wsItem,
-    save: (id, name) => wsOp(id, 'rename', { id, name }),
-    render: () => renderWorkspaces(),
+    save: (id, name) => wsOp(id, 'rename', { name }),
+    render: renderWorkspaces,
     emptyMessage: 'Give the workspace a name.',
   });
 
   // Main sends the current list back even when an op fails, so apply it either way.
-  async function wsOp(id, op, args) {
+  async function wsOp(id, op, extra) {
     setRowError(wsRows.get(id), '');
-    const res = await callApi(() => api.workspace(op, args));
+    const res = await callApi(() => api.workspace(op, { id, ...extra }));
     if (res.workspaces) applyWorkspaces(res.workspaces);
     if (res.ok) return true;
     setRowError(wsRows.get(id), res.error);
@@ -897,10 +890,10 @@
     const r = { row, nameBtn, editor, tabs, saved, error, load, rename, del,
       editing: false, saving: false, errorText: '' };
 
-    wsRename.wire(id, r, rename);
+    wireWsRename(id, r, rename);
     load.addEventListener('click', async () => {
       const name = wsItem(id).name;
-      if (await wsOp(id, 'load', { id })) {
+      if (await wsOp(id, 'load')) {
         flashRow(r);
         announce(`Loaded ${name}.`);
       }
@@ -958,7 +951,7 @@
       return;
     }
     const index = workspaces.findIndex(x => x.id === id);
-    if (!(await wsOp(id, 'delete', { id }))) {
+    if (!(await wsOp(id, 'delete'))) {
       r.del.focus();
       return;
     }
@@ -966,11 +959,6 @@
     const next = workspaces[Math.min(index, workspaces.length - 1)];
     if (next) wsRows.get(next.id).nameBtn.focus();
     else $('.nav-item.active').focus();
-  }
-
-  function initWorkspaces(initial) {
-    api.onWorkspacesChanged(applyWorkspaces);
-    applyWorkspaces(initial);
   }
 
   function apply(next) {
@@ -983,23 +971,24 @@
     adaptToMac();
     initNav();
     showSection(new URLSearchParams(location.search).get('section') || 'general');
-    api.onShowSection(section => showSection(section));
+    api.onShowSection(showSection);
     try {
       const state = await api.getState();
       initToggles();
       initHotkeys();
-      initProjects(state.projects);
-      initWorkspaces(state.workspaces);
+      api.onProjectsChanged(applyProjects);
+      applyProjects(state.projects);
+      api.onWorkspacesChanged(applyWorkspaces);
+      applyWorkspaces(state.workspaces);
       setInterval(() => { renderProjects(); renderWorkspaces(); }, 60000); // keeps "N min ago" honest
       apply(state.settings);
       api.onChanged(apply);
-      document.body.classList.add('ready');
     } catch (err) {
       console.error(err);
       const msg = el('p', 'load-error', 'Settings could not be loaded. Close this window and open it again.');
       $('#content').replaceChildren(msg);
-      document.body.classList.add('ready');
     }
+    document.body.classList.add('ready');
   }
 
   init();
