@@ -1,5 +1,6 @@
-// Static checks that read the source and run nothing: every relative require() and every file a
-// page loads exists, and the Claude Code hook compiles. Lint runs separately (npm run lint).
+// Static checks that read the source and run nothing: every relative require() and every file a page
+// loads exists, every IPC channel has both ends, every element id a page script looks up exists, and
+// the Claude Code hook parses. npm run check runs ESLint after this.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
