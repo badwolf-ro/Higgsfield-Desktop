@@ -77,8 +77,10 @@ function writeAtomic(file, data) {
   fs.renameSync(tmp, file);
 }
 
+// Also rewritten at once when approvals or debug change. Only the BEAT_MS timer checks the hooks,
+// so those extra writes are not counted as quiet heartbeats.
 let beatError = '';
-function beat() {
+function writeBeat() {
   try {
     ensureDirs();
     writeAtomic(HEARTBEAT, {
@@ -94,7 +96,6 @@ function beat() {
     if (beatError !== err.message) log('cannot write the heartbeat (hooks will ask in the terminal): ' + err.message);
     beatError = err.message;
   }
-  checkHooksAlive();
 }
 
 // A waiting hook touches its request file every few seconds. One that has gone quiet for
@@ -586,7 +587,7 @@ function setPref(key, value) {
   if (!['approvals', 'popup', 'notify', 'pinned'].includes(key)) return prefs();
   const updated = opts.settings.update({ claude: { [key]: !!value } }).claude;
   log(`switch ${key} turned ${value ? 'on' : 'off'}`);
-  if (key === 'approvals') beat();
+  if (key === 'approvals') writeBeat();
   pendingChanged();
   return updated;
 }
@@ -638,17 +639,17 @@ function init(options) {
   // The hook reads debug from the heartbeat, so a change goes out at once.
   opts.settings.on('change', (_settings, patch) => {
     if (!('debug' in patch)) return;
-    beat();
+    writeBeat();
     log('debug logs turned on: ' + started());
   });
   loadHistory();
   registerIpc();
-  beat();
+  writeBeat();
   readInbox();
   // Requests already waiting are picked up once the tab UI has loaded, so they can show docked.
   let reading = false;
   const poll = () => { readInbox(); if (reading) readRequests(); };
-  const beatTimer = setInterval(beat, BEAT_MS);
+  const beatTimer = setInterval(() => { writeBeat(); checkHooksAlive(); }, BEAT_MS);
   const pollTimer = setInterval(poll, POLL_MS);
   const firstRead = setTimeout(() => { reading = true; readRequests(); }, 2500);
   stops = [() => clearInterval(beatTimer), () => clearInterval(pollTimer), () => clearTimeout(firstRead)];
