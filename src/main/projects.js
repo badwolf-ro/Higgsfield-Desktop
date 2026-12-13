@@ -207,6 +207,12 @@ class Projects extends EventEmitter {
     this.changed();
   }
 
+  // Deleted on Higgsfield in a tab: it goes from the app too. Its files stay on disk.
+  deletedOnHiggsfield(id) {
+    const project = this.items.find(p => p.id === id.toLowerCase());
+    if (project) this.forget(project.key);
+  }
+
   // The operations below return { ok: true } or { ok: false, error }.
 
   rename(key, name) {

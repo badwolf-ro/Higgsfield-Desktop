@@ -20,6 +20,7 @@
 - On macOS, **Reset all** in Hotkeys left the reopen-closed-tab and Claude panel shortcuts dead until the app restarted.
 - A project with no Higgsfield colour had a different badge colour in the toolbar than in Settings.
 - Forgetting the last project in Settings no longer drops keyboard focus.
+- A project deleted in Cinema Studio stayed in the Projects menu, the toolbar and Settings. Deleted in one of the app's tabs, it now goes from the app too; its download folder stays on disk.
 
 ## 2.5.0
 

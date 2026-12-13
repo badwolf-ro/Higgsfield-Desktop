@@ -114,6 +114,7 @@ A workspace is a named snapshot of your tabs and splits.
   - change the main download folder, or have the Download button ask where each file goes;
   - turn on **Download finished generations** — *off by default*, since it saves every result including ones you'd throw away. When on, each image or video you generate is saved to its tab's folder the moment it's ready. Failed generations are never saved.
 - **Settings → Projects** lists every Cinema Studio project the app has seen. Pin one, give it a different folder, rename its folder, or forget it (forgetting deletes nothing on Higgsfield or disk).
+- **Deleted projects leave the app.** Delete a project in Cinema Studio in one of the app's tabs and it goes from the Projects menu, the toolbar and Settings at once; its download folder stays on disk. A project deleted somewhere else (a browser, another computer, Claude's Higgsfield MCP) stays listed until you forget it in Settings → Projects.
 - **Saved notice.** A small toast appears on each save, with a **Show in folder** button.
 - **Right-click an image or video** for **Save Image / Video** (to the right folder) or **Save … As…** (choose where).
 
@@ -288,7 +289,7 @@ scripts/check.js            Static checks (npm run check); scripts/release-notes
 - **Generation alerts.** From Higgsfield's job-status event stream (`fnf-notification/notifications/stream`, event `job:status_changed`) and its `jobs/status-batch` poll, applying the site's own "finished" rule: `completed` once the IP check is done; `failed`, `nsfw`, `ip_detected`.
 - **Download finished generations.** When a job the app saw start finishes as `completed`, its full-size file (`results.raw.url`, the same one the site's Download button fetches) is saved through the tab that started it.
 - **Google sign-in.** A tab heading to `accounts.google.com` is stopped and email sign-in offered instead. Google blocks account sign-in in embedded browsers, and Higgsfield's sign-in service (Clerk) binds a login to the browser that created it, so a copied login is rejected — an official desktop sign-in has to come from Higgsfield.
-- **Cinema Studio projects.** Recognised from the tab's address: `/generate?projectId=<id>` or `/generate/@user/<project>`. Higgsfield calls projects folders; opening one fetches `fnf/generate/<user>/<project>`, whose response gives its id, real name and owner, and the lists `fnf/folders/accessible` and `fnf/folders/pinned` refresh the projects already known. These are read from each tab's traffic, the same way as generation alerts; the app makes no requests of its own.
+- **Cinema Studio projects.** Recognised from the tab's address: `/generate?projectId=<id>` or `/generate/@user/<project>`. Higgsfield calls projects folders; opening one fetches `fnf/generate/<user>/<project>`, whose response gives its id, real name and owner, and the lists `fnf/folders/accessible` and `fnf/folders/pinned` refresh the projects already known. A `DELETE fnf/folders/<id>` that Higgsfield answers with success removes that project. Being missing from a list removes nothing: the lists come 20 at a time, can be filtered, and only show the signed-in account's projects. These are read from each tab's traffic, the same way as generation alerts; the app makes no requests of its own.
 
 ## License
 
